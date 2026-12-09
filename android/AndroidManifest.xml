@@ -15,8 +15,13 @@
     </queries>
     <application android:label="ytm-rs" android:icon="@drawable/app_icon" android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar" android:extractNativeLibs="true" android:usesCleartextTraffic="false">
-        <service android:name="org.ytmrs.android.PlaybackService" android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <service android:name="org.ytmrs.android.PlaybackService" android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
         <activity android:name="org.ytmrs.android.PlayerActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|density"
             android:windowSoftInputMode="adjustResize" android:enableOnBackInvokedCallback="true">
