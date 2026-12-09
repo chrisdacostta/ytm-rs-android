@@ -63,3 +63,9 @@ home-hello-name = Hello, { $name }
 home-pick-up = Continue listening
 home-ranking-week = { $time } this week
 home-ranking-start = Play some music to start your ranking
+
+## A new version of the phone app.
+update-available = New version available
+update-tap = Tap to download · { $version }
+update-later = Later
+update-downloading = Downloading… open the file to install it over this one: nothing is lost.

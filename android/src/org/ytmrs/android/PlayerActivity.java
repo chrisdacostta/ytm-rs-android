@@ -698,6 +698,25 @@ public final class PlayerActivity extends NativeActivity {
         return kind + "\t" + (name == null || kind.equals("wired") ? "" : name);
     }
 
+    public void openUrl(String url) {
+        runOnUiThread(() -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (RuntimeException noBrowser) {
+                // Nothing on the phone opens links: nothing to do.
+            }
+        });
+    }
+
+    public String versionCode() {
+        try {
+            android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return Long.toString(Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
     public void shareText(String text) {
         runOnUiThread(() -> {
             Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);

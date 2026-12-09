@@ -12,11 +12,47 @@ const GAP: f32 = 10.0;
 
 pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     let accent = app.accent_color();
+    update_banner(app, ui, accent);
     greeting(app, ui);
     pick_up(app, ui, accent);
     ranking(app, ui, accent);
     shortcuts(app, ui);
     ui.add_space(6.0);
+}
+
+/// A newer version of the app, when there is one: a tap downloads it.
+fn update_banner(app: &mut App, ui: &mut Ui, accent: Color32) {
+    let ctx = ui.ctx().clone();
+    crate::android::update::check_once(move || ctx.request_repaint());
+    let Some(found) = crate::android::update::available() else { return };
+    let later = egui::Id::unique(("update-later", found.version.as_str()));
+    if ui.ctx().data(|d| d.get_temp::<bool>(later)).unwrap_or(false) {
+        return;
+    }
+    ui.add_space(4.0);
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::click());
+    let response = widgets::named(response, crate::tr!("update-available"));
+    ui.painter().rect_filled(rect, RADIUS, theme::with_alpha(accent, if response.hovered() { 0.30 } else { 0.22 }));
+    let badge = pos2(rect.left() + 32.0, rect.center().y);
+    ui.painter().circle_filled(badge, 20.0, accent);
+    widgets::icon_at(ui, badge, icon::DOWNLOAD, 18.0, theme::on_fill(accent));
+    // "Later", on the right, hides it until the app opens again.
+    let later_font = theme::semibold(13.0);
+    let later_w = ui.painter().layout_no_wrap(crate::tr!("update-later").to_owned(), later_font.clone(), Color32::PLACEHOLDER).size().x + 24.0;
+    let later_rect = Rect::from_min_max(pos2(rect.right() - later_w, rect.top()), rect.right_bottom());
+    let later_hit = widgets::named(ui.interact(later_rect, ui.scope_id().with("update-later"), Sense::click()), crate::tr!("update-later"));
+    ui.painter().text(later_rect.center(), egui::Align2::CENTER_CENTER, crate::tr!("update-later"), later_font, theme::text_dim());
+    let left = badge.x + 32.0;
+    let w = (later_rect.left() - left).max(40.0);
+    widgets::text_at(ui, pos2(left, rect.top() + 13.0), crate::tr!("update-available"), theme::bold(15.0), theme::text(), w);
+    widgets::text_at(ui, pos2(left, rect.top() + 34.0), &crate::tr!("update-tap", version = found.version.as_str()), theme::regular(12.5), theme::text_dim(), w);
+    if later_hit.clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(later, true));
+    } else if response.clicked() {
+        crate::android::open_url(&found.url);
+        app.toast(crate::tr!("update-downloading"));
+    }
+    ui.add_space(GAP);
 }
 
 fn greeting(app: &App, ui: &mut Ui) {

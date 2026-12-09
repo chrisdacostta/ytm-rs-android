@@ -94,6 +94,20 @@ pub fn audio_output() -> Option<(String, String)> {
     Some((kind.to_owned(), name.to_owned()))
 }
 
+/// The installed app's versionCode, which every update raises.
+pub fn version_code() -> Option<u64> {
+    string_method("versionCode")?.parse().ok()
+}
+
+/// Open a link in the browser (or the app that takes it).
+pub fn open_url(url: &str) {
+    let _ = with_activity(|env, activity| {
+        let url = env.new_string(url)?;
+        env.call_method(activity, "openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&url)])?;
+        Ok(())
+    });
+}
+
 pub fn time_zone() -> String {
     string_method("timeZone").unwrap_or_else(|| "UTC".into())
 }
@@ -210,6 +224,7 @@ extern "system" fn Java_org_ytmrs_android_PlayerActivity_jamLink(
 }
 
 pub mod media;
+pub mod update;
 
 pub fn set_event_loop_wake(wake: Option<EventLoopWake>) {
     *EVENT_LOOP_WAKE.lock().unwrap() = wake;

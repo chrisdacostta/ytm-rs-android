@@ -124,4 +124,6 @@ jobs:
           cp dist/ytm-rs-*.apk dist/ytm-rs-android.apk
           gh release create "$tag" dist/*.apk --target "$GITHUB_SHA" --latest \
             --title "ytm-rs Android ${{ steps.version.outputs.name }}" \
-            --notes "APK do ytm-rs para Android (arm64 e x86_64, Android 8+). Mesmo código Rust da versão de PC. Baixe o .apk abaixo, abra no celular e permita instalar de fontes desconhecidas."
+            --notes "APK do ytm-rs para Android (arm64 e x86_64, Android 8+). Mesmo código Rust da versão de PC. Baixe o .apk abaixo, abra no celular e permita instalar de fontes desconhecidas.
+
+          versionCode: ${{ steps.version.outputs.code }}"

@@ -63,3 +63,9 @@ home-hello-name = Olá, { $name }
 home-pick-up = Continuar ouvindo
 home-ranking-week = { $time } esta semana
 home-ranking-start = Ouça músicas para começar seu ranking
+
+## Uma versão nova do app de celular.
+update-available = Nova atualização disponível
+update-tap = Toque para baixar · { $version }
+update-later = Depois
+update-downloading = Baixando… abra o arquivo para instalar por cima: nada se perde.
