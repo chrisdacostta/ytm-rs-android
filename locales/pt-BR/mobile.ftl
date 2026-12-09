@@ -1,4 +1,4 @@
-### As telas próprias do celular: a barra de baixo, as métricas de escuta (beta) e a comunidade.
+### As telas próprias do celular: a barra de baixo, o Meu Ranking (beta) e a comunidade.
 
 nav-home = Início
 nav-together = Juntos
@@ -8,9 +8,9 @@ mobile-new-releases = Lançamentos
 mobile-export-note = Para salvar uma cópia fora do app, abra o menu de uma música baixada e toque em Exportar para Arquivos.
 mobile-export-to-files = Exportar para Arquivos
 
-stats-title = Suas métricas
+stats-title = Meu Ranking
 stats-beta = Beta
-stats-beta-note = Em teste: contado só neste aparelho, a partir de agora, e os números podem mudar.
+stats-beta-note = Em teste: salvo neste aparelho e no backup da sua conta Google, e os números podem mudar.
 stats-period-week = 7 dias
 stats-period-month = 30 dias
 stats-period-all = Desde o início
@@ -29,12 +29,12 @@ stats-plays-count = { $count ->
     [one] { $count } reprodução
    *[other] { $count } reproduções
 }
-stats-empty = Nada ainda. Ouça algumas músicas e suas métricas aparecem aqui.
+stats-empty = Nada ainda. Ouça algumas músicas e o seu ranking aparece aqui.
 stats-share = Compartilhar
-stats-clear = Apagar métricas
-stats-cleared = Métricas apagadas
-stats-copied = Métricas copiadas
-stats-share-heading = Minhas métricas de música · { $period }
+stats-clear = Apagar ranking
+stats-cleared = Ranking apagado
+stats-copied = Ranking copiado
+stats-share-heading = Meu Ranking musical · { $period }
 stats-share-time = Tempo ouvido: { $time }
 stats-share-top-artist = Artista mais ouvido: { $name }
 stats-share-top-song = Música mais ouvida: { $title } — { $artist }
