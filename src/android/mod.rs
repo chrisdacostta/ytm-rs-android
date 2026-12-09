@@ -86,6 +86,14 @@ fn string_method(method: &str) -> Option<String> {
     }).ok().flatten()
 }
 
+/// What the music plays through now: its kind ("speaker", "wired", "usb" or
+/// "bluetooth") and the name the device gives itself.
+pub fn audio_output() -> Option<(String, String)> {
+    let out = string_method("audioOutput")?;
+    let (kind, name) = out.split_once('\t').unwrap_or((&out, ""));
+    Some((kind.to_owned(), name.to_owned()))
+}
+
 pub fn time_zone() -> String {
     string_method("timeZone").unwrap_or_else(|| "UTC".into())
 }

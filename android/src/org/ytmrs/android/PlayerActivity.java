@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -673,6 +675,27 @@ public final class PlayerActivity extends NativeActivity {
             runOnUiThread(() -> Toast.makeText(this, "Some selected files could not be read", Toast.LENGTH_LONG).show());
         }
         requestFinished(request, files.toString());
+    }
+
+    // What the music plays through now, as "kind\tname": headphones or a car over
+    // Bluetooth, USB or a cable win over the phone's own speaker.
+    public String audioOutput() {
+        AudioManager audio = getSystemService(AudioManager.class);
+        AudioDeviceInfo best = null;
+        String kind = "speaker";
+        int rank = 0;
+        for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int type = device.getType();
+            int r = 0;
+            String k = null;
+            if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == 26 /* BLE_HEADSET */
+                || type == 27 /* BLE_SPEAKER */) { r = 3; k = "bluetooth"; }
+            else if (type == AudioDeviceInfo.TYPE_USB_HEADSET || type == AudioDeviceInfo.TYPE_USB_DEVICE) { r = 2; k = "usb"; }
+            else if (type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || type == AudioDeviceInfo.TYPE_WIRED_HEADSET) { r = 2; k = "wired"; }
+            if (r > rank) { rank = r; best = device; kind = k; }
+        }
+        CharSequence name = best == null ? null : best.getProductName();
+        return kind + "\t" + (name == null || kind.equals("wired") ? "" : name);
     }
 
     public void shareText(String text) {

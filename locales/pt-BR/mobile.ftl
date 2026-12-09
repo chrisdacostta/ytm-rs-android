@@ -43,3 +43,16 @@ community-telegram = Comunidade no Telegram
 community-telegram-desc = Novidades e atualizações em primeira mão. O canal abre em breve.
 community-soon = Em breve
 community-soon-toast = O canal do Telegram abre em breve.
+
+## Ajustes de som por fone (Ajustes › Equalizador).
+output-title = Fones e alto-falantes
+output-playing-on = Tocando em
+output-unknown = Verificando…
+output-speaker = Alto-falante do celular
+output-wired = Fone com fio
+output-usb = Fone USB
+output-bluetooth = Bluetooth
+output-profiles = Ajustes por fone
+output-profiles-desc = Lembra o equalizador, a normalização de volume e a alta qualidade de cada fone, caixa de som ou carro, e aplica sozinho quando ele conecta.
+output-profile-applied = { $name }: ajustes de som aplicados
+output-now = Tocando em { $name }

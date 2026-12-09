@@ -43,6 +43,7 @@ mod seek_wheel;
 mod shell;
 mod shuffle;
 mod stats;
+mod headphones;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]
@@ -490,6 +491,8 @@ pub struct App {
     /// Listening stats (beta), kept on the device, and the Stats page's period.
     stats: crate::stats::Stats,
     stats_period: crate::stats::Period,
+    /// Sound settings per headphone, and what plays the music now.
+    headphones: headphones::Headphones,
     /// When the stats last counted, in the frame clock's seconds.
     stats_at: Option<f64>,
     /// Last session's song, restored paused: Play starts it from here.
@@ -1106,6 +1109,7 @@ impl App {
             scrobble: None,
             stats,
             stats_period: Default::default(),
+            headphones: headphones::Headphones::load(get("headphone_profiles_on"), get("headphone_profiles")),
             stats_at: None,
             resume_at: None,
             resume_counts: false,
@@ -2065,6 +2069,7 @@ impl eframe::App for App {
         self.sync_song_notification(ctx);
         self.sync_scrobbles();
         self.sync_stats(now);
+        self.sync_headphones(now);
         self.sync_server_queue(refocused, now);
         self.tick_updates(ctx, now);
         let np = widgets::NowPlaying {
@@ -2620,6 +2625,8 @@ impl eframe::App for App {
         storage.set_string("skip_silence", b(self.skip_silence));
         storage.set_string("keep_screen_on", b(self.keep_screen_on));
         storage.set_string("high_quality", b(self.high_quality));
+        storage.set_string("headphone_profiles_on", b(self.headphones.on));
+        storage.set_string("headphone_profiles", self.headphones.profiles_json());
         storage.set_string("backup_stream", b(self.backup_stream));
         storage.set_string("local_network", b(self.local_network));
         storage.set_string("play_songs", b(self.play_songs));

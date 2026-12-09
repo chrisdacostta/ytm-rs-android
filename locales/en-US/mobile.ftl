@@ -43,3 +43,16 @@ community-telegram = Telegram community
 community-telegram-desc = News and updates first. The channel opens soon.
 community-soon = Soon
 community-soon-toast = The Telegram channel opens soon.
+
+## Sound settings per headphone (Settings › Equalizer).
+output-title = Headphones and speakers
+output-playing-on = Playing on
+output-unknown = Checking…
+output-speaker = Phone speaker
+output-wired = Wired headphones
+output-usb = USB headphones
+output-bluetooth = Bluetooth
+output-profiles = Settings per headphone
+output-profiles-desc = Remembers the equalizer, volume normalization and high-quality audio for each headphone, speaker or car, and brings them back when it connects.
+output-profile-applied = { $name }: its sound settings are back
+output-now = Playing on { $name }

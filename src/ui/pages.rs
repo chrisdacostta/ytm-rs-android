@@ -4452,6 +4452,9 @@ fn eq_preset_message(name: &str) -> Option<&'static str> {
 /// Settings › Playback › Equalizer.
 fn settings_equalizer(app: &mut App, ui: &mut Ui) {
     use crate::audio::eq;
+    if PHONE {
+        settings_headphones(app, ui);
+    }
     settings_section(ui, tr!("settings-equalizer"), None, None, |ui| {
         setting_row(ui, tr!("settings-equalizer"), Some(tr!("settings-equalizer-desc")), |ui| {
             if toggle(ui, &mut app.eq_on, tr!("settings-equalizer")).changed() {
@@ -4562,6 +4565,18 @@ pub(super) fn semitones(n: i32) -> String {
         n if n > 0 => format!("+{n}"),
         n => format!("\u{2212}{}", -n),
     }
+}
+
+/// What plays the music now, and whether each headphone keeps its own sound settings.
+fn settings_headphones(app: &mut App, ui: &mut Ui) {
+    settings_section(ui, tr!("output-title"), None, None, |ui| {
+        let now = app.headphones.output.as_ref().map_or_else(|| tr!("output-unknown").to_owned(), super::headphones::label);
+        setting_row(ui, tr!("output-playing-on"), Some(&now), |_| {});
+        divider(ui);
+        setting_row(ui, tr!("output-profiles"), Some(tr!("output-profiles-desc")), |ui| {
+            toggle(ui, &mut app.headphones.on, tr!("output-profiles"));
+        });
+    });
 }
 
 /// The equalizer's bands as vertical sliders, over the curve they make together.
