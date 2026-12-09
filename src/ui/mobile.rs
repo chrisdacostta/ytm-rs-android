@@ -30,6 +30,50 @@ pub(super) fn open_search(ctx: egui::Context) {
     });
 }
 
+/// A tap that starts outside every open menu closes it when the finger lifts, the way
+/// phone menus behave: a touch that moves a little, or lands on another control, isn't
+/// always a click for the menus' own check. Runs before the frame's widgets, so a tap on
+/// another item's ⋮ still opens that one's menu. A tap on the open menu's own button is
+/// left to it, as it closes its menu itself.
+pub(super) fn close_menus_on_tap_outside(ctx: &egui::Context) {
+    #[derive(Clone, Copy, Default)]
+    struct Taps {
+        was_open: bool,
+        /// Where the touch that opened the menu started: its button.
+        opened_at: Option<egui::Pos2>,
+        last_start: Option<egui::Pos2>,
+        /// The touch now down started outside the open menu and its button.
+        outside: bool,
+    }
+    const NEAR: f32 = 24.0;
+    let id = egui::Id::unique("mobile-tap-outside-menu");
+    let mut t: Taps = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
+    let open = egui::Popup::is_any_open(ctx);
+    if open && !t.was_open {
+        t.opened_at = t.last_start;
+    }
+    let mut close = false;
+    for event in ctx.input(|i| i.events.clone()) {
+        let egui::Event::Touch { phase, pos, .. } = event else { continue };
+        match phase {
+            egui::TouchPhase::Start => {
+                t.last_start = Some(pos);
+                let on_menu = ctx.layer_id_at(pos).is_some_and(|l| matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug));
+                let on_button = t.opened_at.is_some_and(|at| at.distance(pos) < NEAR);
+                t.outside = open && !on_menu && !on_button;
+            }
+            egui::TouchPhase::End => close |= std::mem::take(&mut t.outside),
+            egui::TouchPhase::Cancel => t.outside = false,
+            egui::TouchPhase::Move => {}
+        }
+    }
+    if close && egui::Popup::is_any_open(ctx) {
+        egui::Popup::close_all(ctx);
+    }
+    t.was_open = egui::Popup::is_any_open(ctx);
+    ctx.data_mut(|d| d.insert_temp(id, t));
+}
+
 pub(super) fn nav(app: &mut App, ui: &mut Ui) {
     let full = ui.max_rect();
     // The bar's colour continues under the system's gesture or button bar.
@@ -39,11 +83,11 @@ pub(super) fn nav(app: &mut App, ui: &mut Ui) {
         ui.painter().with_clip_rect(viewport).rect_filled(below, 0.0, theme::panel(1.0));
     }
     let tabs = [
-        (icon::HOUSE, "Home", Page::Home),
-        (icon::COMPASS, "Explore", Page::Explore),
-        (icon::LIBRARY, "Library", Page::Library(LibTab::Playlists)),
-        (icon::USERS, "Together", Page::Jam),
-        (icon::SETTINGS, "Settings", Page::Settings),
+        (icon::HOUSE, crate::tr!("nav-home"), Page::Home),
+        (icon::COMPASS, crate::tr!("nav-explore"), Page::Explore),
+        (icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists)),
+        (icon::USERS, crate::tr!("nav-together"), Page::Jam),
+        (icon::SETTINGS, crate::tr!("nav-settings"), Page::Settings),
     ];
     let width = full.width() / tabs.len() as f32;
     for (index, (glyph, label, page)) in tabs.into_iter().enumerate() {
@@ -77,7 +121,7 @@ pub(super) fn top_bar(app: &mut App, ui: &mut Ui) {
     let field = Rect::from_min_max(pos2(back.right() + 4.0, full.top() + 2.0), pos2(full.right() - 12.0, full.bottom() - 2.0));
     ui.painter().rect_filled(field, 12.0, theme::glass(0.10));
     widgets::icon_at(ui, field.left_center() + vec2(19.0, 0.0), icon::SEARCH, 17.0, theme::text_dim());
-    let label = if app.search_text.is_empty() { "Search music" } else { &app.search_text };
+    let label = if app.search_text.is_empty() { crate::tr!("mobile-search-music") } else { &app.search_text };
     widgets::text_at(ui, field.min + vec2(36.0, 12.0), label, theme::regular(14.0), theme::text_dim(), field.width() - 48.0);
     if ui.interact(field, ui.scope_id().with("native-search"), Sense::click()).clicked() {
         open_search(ui.ctx().clone());
@@ -106,13 +150,20 @@ pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
             widgets::icon_at(ui, avatar.center(), icon::USER, 16.0, theme::text());
         }
     }
-    if widgets::named(ui.interact(account, ui.scope_id().with("home-account"), Sense::click()), "Account").clicked() {
+    if widgets::named(ui.interact(account, ui.scope_id().with("home-account"), Sense::click()), crate::tr!("settings-account")).clicked() {
         app.settings_tab = super::pages::SettingsTab::Account;
         app.actions.push(Action::Go(Page::Settings));
     }
 
-    if button(ui, slot(1.0), icon::SEARCH, "Search music", false) {
+    if button(ui, slot(1.0), icon::SEARCH, crate::tr!("mobile-search-music"), false) {
         open_search(ui.ctx().clone());
+    }
+
+    // Listening stats (beta).
+    let stats = slot(3.0);
+    super::vector::lucide(ui, super::stats::icons::CHART, stats.center(), 21.0, theme::text());
+    if widgets::named(ui.interact(stats, ui.scope_id().with("home-stats"), Sense::click()), crate::tr!("stats-title")).clicked() {
+        app.actions.push(Action::Go(Page::Stats));
     }
 
     let releases = slot(2.0);
@@ -122,7 +173,7 @@ pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
         (2.5, -8.0), (5.0, -6.0), (6.0, -2.0), (6.0, 1.0), (8.0, 4.0), (-8.0, 4.0)];
     ui.painter().add(egui::Shape::line(outline.into_iter().map(|(x, y)| center + vec2(x, y)).collect(), stroke));
     ui.painter().line_segment([center + vec2(-2.0, 7.0), center + vec2(2.0, 7.0)], stroke);
-    if widgets::named(ui.interact(releases, ui.scope_id().with("home-releases"), Sense::click()), "New releases").clicked() {
+    if widgets::named(ui.interact(releases, ui.scope_id().with("home-releases"), Sense::click()), crate::tr!("mobile-new-releases")).clicked() {
         app.actions.push(Action::Go(Page::Explore));
     }
 }

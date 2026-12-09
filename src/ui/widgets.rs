@@ -1245,7 +1245,7 @@ pub fn song_actions(ui: &mut Ui, t: &Track, album: Option<&str>, liked: bool, re
     }
     match crate::downloads::file_for(t) {
         Some(path) => {
-            let label = if cfg!(target_os = "android") { "Export to Files" } else { crate::tr!("widget-show-in-folder") };
+            let label = if cfg!(target_os = "android") { crate::tr!("mobile-export-to-files") } else { crate::tr!("widget-show-in-folder") };
             if menu_action(ui, Some(icon::FOLDER_OPEN), label) {
                 crate::downloads::show_file(&path);
             }

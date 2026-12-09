@@ -42,6 +42,7 @@ mod row_drag;
 mod seek_wheel;
 mod shell;
 mod shuffle;
+mod stats;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]
@@ -101,6 +102,8 @@ pub enum Page {
     Transfer,
     /// Listen together.
     Jam,
+    /// Listening stats (beta).
+    Stats,
 }
 
 #[derive(Clone, Copy, PartialEq, Hash, Debug)]
@@ -484,6 +487,11 @@ pub struct App {
     /// The play generation Last.fm and ListenBrainz last heard about, and whether it was
     /// scrobbled.
     scrobble: Option<(u64, bool)>,
+    /// Listening stats (beta), kept on the device, and the Stats page's period.
+    stats: crate::stats::Stats,
+    stats_period: crate::stats::Period,
+    /// When the stats last counted, in the frame clock's seconds.
+    stats_at: Option<f64>,
     /// Last session's song, restored paused: Play starts it from here.
     resume_at: Option<Duration>,
     /// That song came from another device's queue, so playing it here is a new play.
@@ -1025,6 +1033,7 @@ impl App {
         let discord_enabled = get(DISCORD_ENABLED_KEY).map_or(!cfg!(target_os = "android"), |v| v == "1");
         let remote_enabled = get("remote_enabled").is_some_and(|v| v == "1");
         let app_icon = crate::appicon::load(backend.data_dir());
+        let stats = crate::stats::Stats::load(backend.data_dir());
         let offline_playlist_scope = backend.playlist_cache_scope();
         let offline_playlists = offline_playlists::Snapshots::load(backend.data_dir(), offline_playlist_scope.as_ref());
         let wgpu_renderer = crate::renderer::load(backend.data_dir()) == crate::renderer::Renderer::Wgpu;
@@ -1095,6 +1104,9 @@ impl App {
             lastfm_busy: Default::default(),
             lastfm_result: Default::default(),
             scrobble: None,
+            stats,
+            stats_period: Default::default(),
+            stats_at: None,
             resume_at: None,
             resume_counts: false,
             resume_as_song: false,
@@ -1983,6 +1995,8 @@ impl eframe::App for App {
             self.apply(a);
         }
         #[cfg(target_os = "android")]
+        mobile::close_menus_on_tap_outside(ctx);
+        #[cfg(target_os = "android")]
         for _ in 0..crate::android::take_back_requests() {
             mobile::system_back(self, ctx);
         }
@@ -2050,6 +2064,7 @@ impl eframe::App for App {
         self.sync_discord(ctx);
         self.sync_song_notification(ctx);
         self.sync_scrobbles();
+        self.sync_stats(now);
         self.sync_server_queue(refocused, now);
         self.tick_updates(ctx, now);
         let np = widgets::NowPlaying {
@@ -2576,6 +2591,7 @@ impl eframe::App for App {
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.stats.save();
         // Where eframe reads it back from, before it sizes the window: the saved size is
         // in points at this zoom. Everything else in egui's memory starts fresh.
         storage.set_string("egui", format!("(options:(zoom_factor:{:?}))", self.zoom));
@@ -2735,6 +2751,7 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
         self.settle_now();
+        self.stats.save();
         if let (Some(bg), Some(gl)) = (&self.bg, gl) {
             bg.destroy(gl);
             crate::shader::destroy_glass(gl);
