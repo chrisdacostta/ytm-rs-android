@@ -56,3 +56,10 @@ output-profiles = Ajustes por fone
 output-profiles-desc = Lembra o equalizador, a normalização de volume e a alta qualidade de cada fone, caixa de som ou carro, e aplica sozinho quando ele conecta.
 output-profile-applied = { $name }: ajustes de som aplicados
 output-now = Tocando em { $name }
+
+## O painel da tela inicial no celular.
+home-hello = Olá!
+home-hello-name = Olá, { $name }
+home-pick-up = Continuar ouvindo
+home-ranking-week = { $time } esta semana
+home-ranking-start = Ouça músicas para começar seu ranking

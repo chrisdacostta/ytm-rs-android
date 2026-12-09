@@ -537,6 +537,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     #[cfg(target_os = "android")]
     if phone {
         super::mobile::home_header(app, ui);
+        super::home_panel::panel(app, ui);
     }
     if let Some(h) = &app.home
         && !h.chips.is_empty()

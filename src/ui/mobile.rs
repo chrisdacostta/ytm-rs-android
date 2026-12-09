@@ -159,13 +159,6 @@ pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
         open_search(ui.ctx().clone());
     }
 
-    // Listening stats (beta).
-    let stats = slot(3.0);
-    super::vector::lucide(ui, super::stats::icons::CHART, stats.center(), 21.0, theme::text());
-    if widgets::named(ui.interact(stats, ui.scope_id().with("home-stats"), Sense::click()), crate::tr!("stats-title")).clicked() {
-        app.actions.push(Action::Go(Page::Stats));
-    }
-
     let releases = slot(2.0);
     let center = releases.center();
     let stroke = Stroke::new(1.7, theme::text());

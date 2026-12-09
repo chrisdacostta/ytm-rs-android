@@ -44,6 +44,8 @@ mod shell;
 mod shuffle;
 mod stats;
 mod headphones;
+#[cfg(target_os = "android")]
+mod home_panel;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]

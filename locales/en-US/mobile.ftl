@@ -56,3 +56,10 @@ output-profiles = Settings per headphone
 output-profiles-desc = Remembers the equalizer, volume normalization and high-quality audio for each headphone, speaker or car, and brings them back when it connects.
 output-profile-applied = { $name }: its sound settings are back
 output-now = Playing on { $name }
+
+## The phone's home panel.
+home-hello = Hello!
+home-hello-name = Hello, { $name }
+home-pick-up = Continue listening
+home-ranking-week = { $time } this week
+home-ranking-start = Play some music to start your ranking
