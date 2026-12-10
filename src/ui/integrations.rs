@@ -294,12 +294,9 @@ impl App {
         let pos = self.audio.status.position().as_secs_f64();
         let played = self.stats.tick(heard.as_ref().map(|t| (self.generation, t, pos)), wall);
         // Into the friends' feed, if the profile says so (the server checks too).
-        #[cfg(target_os = "android")]
         if played && let Some(t) = &heard {
             self.social.post_listen(t);
         }
-        #[cfg(not(target_os = "android"))]
-        let _ = played;
     }
 
     pub(super) fn lastfm_sign_in(&mut self) {

@@ -43,7 +43,6 @@ mod seek_wheel;
 mod shell;
 mod shuffle;
 mod stats;
-#[cfg(target_os = "android")]
 mod social;
 mod headphones;
 #[cfg(target_os = "android")]
@@ -511,11 +510,8 @@ pub struct App {
     /// The versionCode whose "what's new" was seen.
     seen_version: Option<u64>,
     /// Friends: profile, feed and inbox (beta), its page's state, and what is being sent.
-    #[cfg(target_os = "android")]
     social: crate::social::Social,
-    #[cfg(target_os = "android")]
     social_view: social::View,
-    #[cfg(target_os = "android")]
     social_send: Option<crate::social::Item>,
     /// When the stats last counted, in the frame clock's seconds.
     stats_at: Option<f64>,
@@ -1114,7 +1110,6 @@ impl App {
             crate::transfer::Transfer::new(backend.data_dir(), Arc::new(move || b.wake()))
         };
         let hotkeys = hotkeys::State::new(backend.data_dir());
-        #[cfg(target_os = "android")]
         let social = {
             let b = backend.clone();
             crate::social::Social::new(backend.data_dir(), move || b.wake())
@@ -1143,11 +1138,8 @@ impl App {
             welcomed: get("welcomed").is_some_and(|v| v == "1") || get("high_quality").is_some(),
             welcomed_now: false,
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
-            #[cfg(target_os = "android")]
             social,
-            #[cfg(target_os = "android")]
             social_view: Default::default(),
-            #[cfg(target_os = "android")]
             social_send: None,
             stats_at: None,
             resume_at: None,
@@ -1464,6 +1456,10 @@ impl App {
             home_mood: false,
         };
         app.queue.hide_explicit = hide_explicit;
+        // The Friends profile, if this device has one: what is played goes to the feed only
+        // once it's known, and the counts show in the menu.
+        app.social_view.loaded = true;
+        app.social.refresh();
         app.find.hide_explicit = hide_explicit;
         app.find.sorts = get("list_sorts").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
         app.request_liked(false);
@@ -2234,7 +2230,6 @@ impl eframe::App for App {
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
         #[cfg(target_os = "android")]
         welcome::overlays(self, &ctx);
-        #[cfg(target_os = "android")]
         social::send_sheet(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());

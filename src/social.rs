@@ -296,6 +296,8 @@ impl Social {
                 use base64::Engine as _;
                 Some(base64::engine::general_purpose::STANDARD.encode(out.into_inner()))
             });
+            // Android's picker hands over a copy; a computer's is the user's own file.
+            #[cfg(target_os = "android")]
             let _ = std::fs::remove_file(&picture);
             match avatar {
                 Some(a) => this.call("social_update", json!({ "p_name": null, "p_avatar": a, "p_show_listening": null, "p_searchable": null }), |s, v| {

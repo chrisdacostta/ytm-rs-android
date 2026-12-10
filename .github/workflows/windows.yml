@@ -1,0 +1,84 @@
+name: Windows PC
+
+# Builds the Windows installer and portable zip (x64) from this fork, and with
+# "publish" puts them in a GitHub release tagged v<version>, which the app's
+# updater on the computer reads (src/update.rs). The version is Cargo.toml's with
+# the run number after it (0.4.1.12), so every published build is newer than the
+# last. The phone's releases (android-build-<n>) sit beside these; each app picks
+# only its own.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a GitHub release with the installer"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Version
+        shell: bash
+        run: |
+          cargo_ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "VERSION=$cargo_ver.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "Version $cargo_ver.$GITHUB_RUN_NUMBER"
+
+      # YTM_VERSION is the version the app knows itself as (src/update.rs).
+      - name: Build
+        run: cargo build --release --locked
+        env:
+          YTM_VERSION: ${{ env.VERSION }}
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSION" installer\ytm-rs.iss
+          if ($LASTEXITCODE) { exit 1 }
+
+      # The portable zip: the exe, the marker that makes it portable, README and LICENSE.
+      - name: Build portable zip
+        run: |
+          $out = "installer\Output\portable"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item target\release\ytm-rs.exe, installer\portable.txt, README.md, LICENSE $out
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\ytm-rs-portable-$env:VERSION.zip" -C $out ytm-rs.exe portable.txt README.md LICENSE
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ env.VERSION }}
+          path: |
+            installer/Output/ytm-rs-setup-${{ env.VERSION }}.exe
+            installer/Output/ytm-rs-portable-${{ env.VERSION }}.zip
+
+      # Not marked latest: the phone's newest build keeps that.
+      - name: Publish release
+        if: inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" \
+            "installer/Output/ytm-rs-setup-$VERSION.exe" \
+            "installer/Output/ytm-rs-portable-$VERSION.zip" \
+            --target "$GITHUB_SHA" --latest=false \
+            --title "PC (Windows) $VERSION" \
+            --notes "Windows build $VERSION. Install ytm-rs-setup-$VERSION.exe; later versions update inside the app."

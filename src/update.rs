@@ -60,9 +60,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+// This fork's own releases: the computer's (tagged `v<version>`) beside the phone's
+// (`android-build-<n>`), which the computer never picks.
+const ALL_RELEASES: &str = "https://api.github.com/repos/chrisdacostta/ytm-rs-android/releases";
+const BY_TAG: &str = "https://api.github.com/repos/chrisdacostta/ytm-rs-android/releases/tags/v";
+pub const RELEASES: &str = "https://github.com/chrisdacostta/ytm-rs-android/releases";
 
 /// The first argument of the staged helper (see [`apply_main`]).
 const APPLY_FLAG: &str = "--apply-update";
@@ -514,6 +516,7 @@ fn pick_release(feed: serde_json::Value, nightly: bool) -> Option<serde_json::Va
     let tag = |r: &serde_json::Value| r["tag_name"].as_str().unwrap_or_default().to_owned();
     list.into_iter()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
+        .filter(|r| tag(r).starts_with('v'))
         .filter(|r| if r["prerelease"].as_bool().unwrap_or(false) { nightly && is_nightly(&tag(r)) } else { true })
         .reduce(|best, r| if newer(&tag(&r), &tag(&best)) { r } else { best })
 }
@@ -1236,6 +1239,14 @@ name=io.github.grapedjuice.ytm-rs
     fn update(feed: &serde_json::Value, current: &str, nightly: bool) -> Option<String> {
         let tag = pick_release(feed.clone(), nightly)?["tag_name"].as_str()?.to_owned();
         wanted(&tag, current, nightly).then_some(tag)
+    }
+
+    #[test]
+    fn the_phones_releases_are_never_picked() {
+        let feed = json!([release("android-build-99", false), release("v0.4.1.3", false), release("v0.4.1.2", false)]);
+        assert_eq!(pick_release(feed, false).unwrap()["tag_name"], "v0.4.1.3");
+        assert!(pick_release(json!([release("android-build-99", false)]), false).is_none());
+        assert!(newer("v0.4.1.3", "0.4.1.2") && newer("v0.4.1.1", "0.4.1"));
     }
 
     #[test]

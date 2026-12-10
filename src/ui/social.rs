@@ -194,7 +194,11 @@ fn profile(app: &mut App, ui: &mut Ui, me: &crate::social::Me, accent: Color32) 
     if widgets::named(ui.interact(pic, ui.scope_id().with("social-photo"), Sense::click()), crate::tr!("social-photo")).clicked() {
         let social = app.social.clone();
         std::thread::spawn(move || {
-            if let Some(path) = crate::android::pick_image() {
+            #[cfg(target_os = "android")]
+            let picked = crate::android::pick_image();
+            #[cfg(not(target_os = "android"))]
+            let picked = rfd::FileDialog::new().set_title(crate::tr!("social-photo")).add_filter("Images", &["jpg", "jpeg", "png", "webp"]).pick_file();
+            if let Some(path) = picked {
                 social.set_avatar(path);
             }
         });
