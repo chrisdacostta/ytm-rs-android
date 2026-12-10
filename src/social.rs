@@ -159,6 +159,12 @@ async fn rpc(func: &str, args: Value) -> anyhow::Result<Value> {
     Ok(if body.trim().is_empty() { Value::Null } else { serde_json::from_str(&body)? })
 }
 
+/// Run `f` once the answer being handled has let go of the state: a `call` from
+/// inside a `done` would wait on the lock that `done` holds, for ever.
+fn later(f: impl FnOnce() + Send + 'static) {
+    runtime().spawn(async move { f() });
+}
+
 impl Social {
     pub fn new(dir: &Path, wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self { state: Arc::default(), secret: Arc::new(secret(dir)), wake: Arc::new(wake) }
@@ -200,9 +206,11 @@ impl Social {
             s.checked = true;
             s.me = serde_json::from_value(v).ok();
             if s.me.is_some() {
-                this.load_feed();
-                this.load_inbox();
-                this.load_following();
+                later(move || {
+                    this.load_feed();
+                    this.load_inbox();
+                    this.load_following();
+                });
             }
         });
     }
@@ -212,7 +220,7 @@ impl Social {
         self.call("social_register", json!({ "p_handle": handle.trim().trim_start_matches('@').to_lowercase(), "p_name": name.trim() }), move |s, v| {
             s.checked = true;
             s.me = serde_json::from_value(v).ok();
-            this.load_feed();
+            later(move || this.load_feed());
         });
     }
 
@@ -254,8 +262,10 @@ impl Social {
         }
         let this = self.clone();
         self.call("social_follow", json!({ "p_account": person.id, "p_on": on }), move |_, _| {
-            this.load_following();
-            this.load_feed();
+            later(move || {
+                this.load_following();
+                this.load_feed();
+            });
         });
     }
 
@@ -318,7 +328,7 @@ impl Social {
         self.call("social_post", json!({ "p_kind": "share", "p_target_kind": item.target_kind, "p_target_id": item.target_id,
             "p_title": item.title, "p_subtitle": item.subtitle, "p_thumb": item.thumb, "p_note": item.note }), move |s, _| {
             s.done = Some(crate::tr!("social-shared").to_owned());
-            this.load_feed();
+            later(move || this.load_feed());
         });
     }
 
