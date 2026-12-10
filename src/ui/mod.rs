@@ -43,9 +43,13 @@ mod seek_wheel;
 mod shell;
 mod shuffle;
 mod stats;
+#[cfg(target_os = "android")]
+mod social;
 mod headphones;
 #[cfg(target_os = "android")]
 mod home_panel;
+#[cfg(target_os = "android")]
+mod welcome;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]
@@ -107,6 +111,8 @@ pub enum Page {
     Jam,
     /// Listening stats (beta).
     Stats,
+    /// Friends (beta): feed, inbox and profile. Android only.
+    Social,
 }
 
 #[derive(Clone, Copy, PartialEq, Hash, Debug)]
@@ -303,6 +309,9 @@ pub enum Action {
     RemoveLike(Track),
     RemoveDislike(String),
     Share(Target),
+    /// Send to a friend or share to the friends' feed (phone): kind ("song", "playlist"
+    /// or "album"), id, title, subtitle and a thumbnail.
+    SendToFriends(&'static str, String, String, String, Option<String>),
     /// Keep a playlist at the top of the sidebar and Library › Playlists (true), or not.
     Pin(String, bool),
     AddToPlaylist(Vec<Track>),
@@ -495,6 +504,19 @@ pub struct App {
     stats_period: crate::stats::Period,
     /// Sound settings per headphone, and what plays the music now.
     headphones: headphones::Headphones,
+    /// The phone's first-start welcome was answered (or the app was used before it existed).
+    welcomed: bool,
+    /// Answered in this run: a fresh install has nothing new to show.
+    welcomed_now: bool,
+    /// The versionCode whose "what's new" was seen.
+    seen_version: Option<u64>,
+    /// Friends: profile, feed and inbox (beta), its page's state, and what is being sent.
+    #[cfg(target_os = "android")]
+    social: crate::social::Social,
+    #[cfg(target_os = "android")]
+    social_view: social::View,
+    #[cfg(target_os = "android")]
+    social_send: Option<crate::social::Item>,
     /// When the stats last counted, in the frame clock's seconds.
     stats_at: Option<f64>,
     /// Last session's song, restored paused: Play starts it from here.
@@ -1092,6 +1114,11 @@ impl App {
             crate::transfer::Transfer::new(backend.data_dir(), Arc::new(move || b.wake()))
         };
         let hotkeys = hotkeys::State::new(backend.data_dir());
+        #[cfg(target_os = "android")]
+        let social = {
+            let b = backend.clone();
+            crate::social::Social::new(backend.data_dir(), move || b.wake())
+        };
         let mut app = Self {
             backend,
             audio,
@@ -1112,6 +1139,16 @@ impl App {
             stats,
             stats_period: Default::default(),
             headphones: headphones::Headphones::load(get("headphone_profiles_on"), get("headphone_profiles")),
+            // Anyone who ran the app before this screen existed has its settings saved.
+            welcomed: get("welcomed").is_some_and(|v| v == "1") || get("high_quality").is_some(),
+            welcomed_now: false,
+            seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
+            #[cfg(target_os = "android")]
+            social,
+            #[cfg(target_os = "android")]
+            social_view: Default::default(),
+            #[cfg(target_os = "android")]
+            social_send: None,
             stats_at: None,
             resume_at: None,
             resume_counts: false,
@@ -2195,6 +2232,10 @@ impl eframe::App for App {
         }
         let accent = self.accent_color();
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
+        #[cfg(target_os = "android")]
+        welcome::overlays(self, &ctx);
+        #[cfg(target_os = "android")]
+        social::send_sheet(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("download-progress"), progress));
@@ -2629,6 +2670,8 @@ impl eframe::App for App {
         storage.set_string("high_quality", b(self.high_quality));
         storage.set_string("headphone_profiles_on", b(self.headphones.on));
         storage.set_string("headphone_profiles", self.headphones.profiles_json());
+        storage.set_string("welcomed", b(self.welcomed));
+        storage.set_string("seen_version_code", self.seen_version.map(|v| v.to_string()).unwrap_or_default());
         storage.set_string("backup_stream", b(self.backup_stream));
         storage.set_string("local_network", b(self.local_network));
         storage.set_string("play_songs", b(self.play_songs));

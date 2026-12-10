@@ -61,6 +61,10 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Transfer => super::transfer::page(app, ui, now),
             Page::Jam => super::jam::page(app, ui),
             Page::Stats => super::stats::page(app, ui),
+            #[cfg(target_os = "android")]
+            Page::Social => super::social::page(app, ui),
+            #[cfg(not(target_os = "android"))]
+            Page::Social => {}
         }
         ui.add_space(40.0 + insets[1]);
     });

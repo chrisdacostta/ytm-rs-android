@@ -99,13 +99,22 @@ pub fn version_code() -> Option<u64> {
     string_method("versionCode")?.parse().ok()
 }
 
-/// Open a link in the browser (or the app that takes it).
-pub fn open_url(url: &str) {
-    let _ = with_activity(|env, activity| {
-        let url = env.new_string(url)?;
-        env.call_method(activity, "openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&url)])?;
-        Ok(())
+/// Hand a downloaded APK to Android's installer, which asks before installing it.
+pub fn install_update(path: &Path) -> Result<(), String> {
+    let path = path.to_string_lossy().into_owned();
+    let answer = with_activity(|env, activity| {
+        let path = env.new_string(&path)?;
+        let value = JString::from(env.call_method(activity, "installUpdate", "(Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(&path)])?.l()?);
+        if value.is_null() {
+            return Ok(None);
+        }
+        env.get_string(&value).map(|s| Some(String::from(s)))
     });
+    match answer {
+        Ok(None) => Ok(()),
+        Ok(Some(why)) => Err(why),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 pub fn time_zone() -> String {

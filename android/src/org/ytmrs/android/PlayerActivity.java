@@ -698,14 +698,8 @@ public final class PlayerActivity extends NativeActivity {
         return kind + "\t" + (name == null || kind.equals("wired") ? "" : name);
     }
 
-    public void openUrl(String url) {
-        runOnUiThread(() -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-            } catch (RuntimeException noBrowser) {
-                // Nothing on the phone opens links: nothing to do.
-            }
-        });
+    public String installUpdate(String path) {
+        return UpdateInstaller.install(this, path);
     }
 
     public String versionCode() {
