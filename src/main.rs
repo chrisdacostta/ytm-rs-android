@@ -33,7 +33,6 @@ mod jsc;
 mod lastfm;
 mod scrobble_store;
 mod stats;
-#[cfg(target_os = "android")]
 mod social;
 #[cfg(test)]
 mod scrobble_tests;

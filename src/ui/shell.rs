@@ -598,6 +598,13 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         _ => crate::tr!("nav-listen-together").to_owned(),
     };
     nav(ui, icon::USERS, &jam_label, Page::Jam, p == Page::Jam, &mut go_to);
+    // Friends (beta), with how many songs friends sent that aren't seen yet.
+    let friends_label = match app.social.state().me.as_ref().map_or(0, |m| m.unread) {
+        0 => crate::tr!("social-title").to_owned(),
+        n => format!("{} ({n})", crate::tr!("social-title")),
+    };
+    nav(ui, icon::USER, &friends_label, Page::Social, p == Page::Social, &mut go_to);
+    nav(ui, icon::CROWN, crate::tr!("stats-title"), Page::Stats, p == Page::Stats, &mut go_to);
 
     ui.add_space(14.0);
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());

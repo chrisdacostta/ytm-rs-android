@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, Once};
 
-const RELEASES: &str = "https://api.github.com/repos/chrisdacostta/ytm-rs-android/releases?per_page=10";
+const RELEASES: &str = "https://api.github.com/repos/chrisdacostta/ytm-rs-android/releases?per_page=30";
 
 /// A newer release: its name, its APK's download link and size.
 #[derive(Clone, Debug, PartialEq)]
