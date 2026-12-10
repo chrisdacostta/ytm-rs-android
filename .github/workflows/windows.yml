@@ -5,8 +5,10 @@ name: Windows PC
 # updater on the computer reads (src/update.rs). The version is Cargo.toml's with
 # the run number after it (0.4.1.12), so every published build is newer than the
 # last. The phone's releases (android-build-<n>) sit beside these; each app picks
-# only its own.
+# only its own. A pull request builds it too, to check it, without publishing.
 on:
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "site/**", "android/**"]
   workflow_dispatch:
     inputs:
       publish:
@@ -71,7 +73,7 @@ jobs:
 
       # Not marked latest: the phone's newest build keeps that.
       - name: Publish release
-        if: inputs.publish
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
