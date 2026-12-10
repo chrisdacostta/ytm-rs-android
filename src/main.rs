@@ -32,6 +32,7 @@ mod innertube;
 mod jsc;
 mod lastfm;
 mod scrobble_store;
+mod stats;
 #[cfg(test)]
 mod scrobble_tests;
 #[cfg_attr(target_os = "android", path = "android/login.rs")]

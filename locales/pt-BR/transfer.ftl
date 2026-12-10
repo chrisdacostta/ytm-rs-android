@@ -123,3 +123,33 @@ transfer-progress-searching = Pesquisadas
 transfer-reviewing-doubtful = revisando casos incertos
 transfer-review-picked = Selecionada
 transfer-review-kept = Mantida
+transfer-liked-songs = Músicas Curtidas
+transfer-step-what = O que copiar
+transfer-step-where = Para onde elas vão?
+transfer-step-new-playlist = Nova playlist no YouTube Music
+transfer-checking-liked = verificando as músicas curtidas
+transfer-waiting-for-likes = esperando terminar as curtidas que estão sendo mudadas no app
+transfer-error-save-sign-in = Não foi possível salvar o login do Spotify: { $error }
+transfer-error-read-library = Não foi possível ler sua biblioteca do Spotify: { $error }
+transfer-error-progress-saved = { $error }. Seu progresso está salvo; tente de novo para continuar de onde parou.
+transfer-error-account-changed = Parou: a conta ou o canal do YouTube Music mudou
+transfer-error-liked-signed-out = Entre no Spotify para copiar suas Músicas Curtidas
+transfer-error-not-searched = { $count ->
+    [one] { $count } música não pôde ser buscada (sem conexão, ou o YouTube Music está limitando os pedidos)
+   *[other] { $count } músicas não puderam ser buscadas (sem conexão, ou o YouTube Music está limitando os pedidos)
+}
+transfer-error-none-found = Nenhuma das músicas foi encontrada no YouTube Music
+transfer-error-signed-out = O YouTube Music desconectou você; entre de novo e tente outra vez
+transfer-error-create = Não foi possível criar a playlist
+transfer-error-add = Não foi possível adicionar músicas à playlist
+transfer-error-read-liked = Não foi possível ler suas músicas curtidas
+transfer-error-not-answering = Não foi possível curtir as músicas: o YouTube Music parou de responder
+transfer-error-like = Não foi possível curtir as músicas
+transfer-error-not-spotify-link = Isso não é um link do open.spotify.com
+transfer-error-not-playlist-link = Isso não é um link de playlist
+transfer-error-not-spotify-playlist = Isso não é um link de playlist do Spotify
+transfer-error-playlist-not-found = O Spotify não encontrou essa playlist. Se ela for privada, entre no Spotify primeiro
+transfer-error-no-songs = Essa playlist do Spotify não tem músicas
+transfer-error-library-sign-in = O Spotify não devolveu sua biblioteca; entre no Spotify de novo
+transfer-error-liked-sign-in = O Spotify não devolveu as Músicas Curtidas; entre no Spotify de novo
+transfer-error-expired = Seu login do Spotify expirou. Entre no Spotify de novo

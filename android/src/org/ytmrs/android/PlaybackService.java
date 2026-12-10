@@ -4,7 +4,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -22,8 +21,14 @@ import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.service.media.MediaBrowserService;
+import android.media.browse.MediaBrowser;
+import java.util.ArrayList;
+import java.util.List;
 
-public final class PlaybackService extends Service {
+// A MediaBrowserService so Android Auto (and car or watch screens that browse media apps)
+// can find the app and drive the same media session as the notification.
+public final class PlaybackService extends MediaBrowserService {
     static final String UPDATE = "org.ytmrs.android.UPDATE";
     private static final String CHANNEL = "playback";
     private static final int NOTIFICATION = 11;
@@ -77,14 +82,15 @@ public final class PlaybackService extends Service {
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { dispatchAction(1, 0); }
             @Override public void onPause() { dispatchAction(2, 0); }
-            @Override public void onSkipToNext() { mediaAction(3, 0); }
-            @Override public void onSkipToPrevious() { mediaAction(4, 0); }
-            @Override public void onSeekTo(long position) { mediaAction(5, position); }
+            @Override public void onSkipToNext() { send(3, 0); }
+            @Override public void onSkipToPrevious() { send(4, 0); }
+            @Override public void onSeekTo(long position) { send(5, position); }
             @Override public void onStop() { dispatchAction(6, 0); }
         });
         session.setSessionActivity(PendingIntent.getActivity(this, 0,
             new Intent(this, PlayerActivity.class), PendingIntent.FLAG_IMMUTABLE));
         session.setActive(true);
+        setSessionToken(session.getSessionToken());
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Music playback", NotificationManager.IMPORTANCE_LOW));
         PowerManager power = getSystemService(PowerManager.class);
@@ -116,8 +122,18 @@ public final class PlaybackService extends Service {
             if (!enterForeground(lastNotification)) return;
             main.postDelayed(leavePausedForeground, PAUSED_FOREGROUND_TIMEOUT_MS);
         }
-        mediaAction(action, position);
+        send(action, position);
         if (action == 2 || action == 6) cancelAutomaticResume();
+    }
+
+    // A car can start this service while the app itself is closed, before the native
+    // library is loaded: then there is nothing to play yet, so the command is dropped.
+    private static void send(int action, long position) {
+        try {
+            mediaAction(action, position);
+        } catch (UnsatisfiedLinkError notLoaded) {
+            // The app isn't open: open it on the phone to start listening.
+        }
     }
 
     static void cancelAutomaticResume() {
@@ -276,7 +292,19 @@ public final class PlaybackService extends Service {
             PendingIntent.FLAG_IMMUTABLE)).build();
     }
 
-    @Override public IBinder onBind(Intent intent) { return null; }
+    @Override public IBinder onBind(Intent intent) {
+        // Only media browsers (Android Auto and the like) bind; the app itself starts the service.
+        return SERVICE_INTERFACE.equals(intent.getAction()) ? super.onBind(intent) : null;
+    }
+
+    @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, android.os.Bundle rootHints) {
+        return new BrowserRoot("root", null);
+    }
+
+    // Nothing to browse yet: the car shows what's playing and its controls.
+    @Override public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
+        result.sendResult(new ArrayList<>());
+    }
 
     @Override public void onDestroy() {
         active = null;

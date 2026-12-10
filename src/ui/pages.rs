@@ -60,6 +60,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Settings => {}
             Page::Transfer => super::transfer::page(app, ui, now),
             Page::Jam => super::jam::page(app, ui),
+            Page::Stats => super::stats::page(app, ui),
         }
         ui.add_space(40.0 + insets[1]);
     });
@@ -536,6 +537,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     #[cfg(target_os = "android")]
     if phone {
         super::mobile::home_header(app, ui);
+        super::home_panel::panel(app, ui);
     }
     if let Some(h) = &app.home
         && !h.chips.is_empty()
@@ -1883,10 +1885,16 @@ impl SettingsTab {
         use SettingsTab::*;
         [
             (tr!("settings-group-listening"), &[Playback, Sound, Equalizer, Lyrics, Videos, Content]),
-            (tr!("settings-group-look"), &[Themes, Appearance, Mini, AppIcon]),
+            (tr!("settings-group-look"), if PHONE { &[Themes, Appearance, AppIcon] } else { &[Themes, Appearance, Mini, AppIcon] }),
             (tr!("settings-group-accounts"), &[Account, Connections, Discord]),
-            (tr!("settings-group-app"), &[General, Downloads, Shortcuts, Advanced, About]),
+            (tr!("settings-group-app"), if PHONE { &[General, Downloads, Advanced, About] } else { &[General, Downloads, Shortcuts, Advanced, About] }),
         ]
+    }
+
+    /// Whether the category is listed here: a phone has no keyboard shortcuts or desktop
+    /// mini player.
+    pub(super) fn shown(self) -> bool {
+        !PHONE || !matches!(self, Self::Shortcuts | Self::Mini)
     }
 
     pub(super) fn label(self) -> &'static str {
@@ -2029,6 +2037,9 @@ pub(super) fn filter_show(ui: &mut Ui, text: &str) -> bool {
     }
     true
 }
+
+/// The Android build: a phone, with no keyboard, tray, window or self-updater.
+pub(super) const PHONE: bool = cfg!(target_os = "android");
 
 /// A window narrower than this has Settings fill it, its categories a page of their own.
 const SETTINGS_NARROW: f32 = 860.0;
@@ -2213,7 +2224,7 @@ fn settings_body(app: &mut App, ui: &mut Ui, rect: Rect) {
         egui::Frame::new().inner_margin(egui::Margin { left: side, right: side, top: 0, bottom: 0 }).show(ui, |ui| {
             ui.set_width(col);
             if filtering() {
-                for tab in SettingsTab::ALL {
+                for tab in SettingsTab::ALL.into_iter().filter(|t| t.shown()) {
                     FILTER.with_borrow_mut(|f| f.tab = tab.label());
                     settings_tab(app, ui, tab);
                 }
@@ -2281,6 +2292,9 @@ fn settings_open(app: &mut App, tab: SettingsTab) {
 }
 
 fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
+    if !tab.shown() {
+        return;
+    }
     match tab {
         SettingsTab::Playback => {
             settings_playback(app, ui);
@@ -2318,7 +2332,10 @@ fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
             settings_storage(app, ui);
         }
         SettingsTab::About => {
-            settings_updates(app, ui);
+            // Updates come as a new APK, not from the app.
+            if !PHONE {
+                settings_updates(app, ui);
+            }
             settings_about(app, ui);
             if !filtering() {
                 settings_sign_off(app, ui);
@@ -2334,6 +2351,16 @@ fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
     let mut pick = None;
     super::vertical_scroll().id_salt("settings-nav").auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
+        // On the phone, the community and the stats lead the list.
+        if chevrons && PHONE {
+            ui.add_space(6.0);
+            super::stats::community_card(app, ui);
+            ui.add_space(6.0);
+            if settings_stats_row(ui, accent).clicked() {
+                app.settings_open = false;
+                app.actions.push(super::Action::Go(Page::Stats));
+            }
+        }
         for (i, (group, tabs)) in SettingsTab::groups().into_iter().enumerate() {
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), if i == 0 { 24.0 } else { 34.0 }), Sense::hover());
             ui.painter().text(pos2(rect.left() + 10.0, rect.bottom() - 7.0), Align2::LEFT_BOTTOM, group, theme::semibold(12.0), theme::text_faint());
@@ -2349,6 +2376,21 @@ fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
     if let Some(t) = pick {
         settings_open(app, t);
     }
+}
+
+/// Settings' way to the Stats page, a row like a category's, tagged as a test.
+fn settings_stats_row(ui: &mut Ui, accent: Color32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
+    let label = tr!("stats-title");
+    let resp = named(resp, label);
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 8.0, theme::glass(0.05));
+    }
+    super::vector::lucide(ui, super::stats::icons::CHART, pos2(rect.left() + 20.0, rect.center().y), 16.0, accent);
+    let text = ui.painter().text(pos2(rect.left() + 40.0, rect.center().y), Align2::LEFT_CENTER, label, theme::semibold(13.5), theme::text());
+    super::stats::beta_tag(ui, pos2(text.right() + 8.0, rect.center().y), accent);
+    widgets::icon_at(ui, pos2(rect.right() - 16.0, rect.center().y), icon::CHEVRON_RIGHT, 15.0, theme::text_faint());
+    resp
 }
 
 fn settings_nav_row(ui: &mut Ui, tab: SettingsTab, selected: bool, chevron: bool, accent: Color32) -> egui::Response {
@@ -2399,7 +2441,7 @@ fn settings_search(app: &mut App, ui: &mut Ui) {
             app.settings_query.clear();
             edit.request_focus();
         }
-    } else if !edit.has_focus() {
+    } else if !edit.has_focus() && !PHONE {
         // `/` goes to the search box, as on the web.
         let key = Rect::from_center_size(pos2(rect.right() - 17.0, rect.center().y), vec2(18.0, 18.0));
         ui.painter().rect_stroke(key, 4.0, egui::Stroke::new(1.0, theme::glass(0.16)), egui::StrokeKind::Inside);
@@ -2730,7 +2772,12 @@ fn settings_downloads(app: &mut App, ui: &mut Ui) {
     settings_section(ui, tr!("settings-downloads"), None, Some(tr!("settings-downloads-note")), |ui| {
         // Android keeps them in the app's own storage; a song's menu exports a copy.
         #[cfg(target_os = "android")]
-        ui.label("To save a copy outside the app, open a downloaded song's menu and tap Export to Files.");
+        {
+            ui.add_space(14.0);
+            widgets::note(ui, tr!("mobile-export-note"), theme::regular(13.0), theme::text_dim());
+            ui.add_space(14.0);
+            divider(ui);
+        }
         #[cfg(not(target_os = "android"))]
         {
             let folder = crate::downloads::folder().display().to_string();
@@ -3363,7 +3410,9 @@ fn settings_song_info(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Window.
 fn settings_window(app: &mut App, ui: &mut Ui) {
-    settings_section(ui, tr!("settings-window"), None, None, |ui| {
+    // A phone has no window of its own to close to a tray, start with the system or fold.
+    let title = if PHONE { tr!("settings-open-on") } else { tr!("settings-window") };
+    settings_section(ui, title, None, None, |ui| {
         setting_row(ui, tr!("settings-open-on"), Some(tr!("settings-open-on-desc")), |ui| {
             let current = super::start_page_label(&app.start_page);
             let btn = dropdown_button(ui, &current, 200.0, tr!("settings-open-on"));
@@ -3381,6 +3430,9 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        if PHONE {
+            return;
+        }
         divider(ui);
         // Linux tray icons only open their menu on click.
         let how = if cfg!(target_os = "linux") {
@@ -3617,10 +3669,13 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
 fn settings_connections(app: &mut App, ui: &mut Ui) {
     let mut remote_enabled = app.remote_enabled;
     settings_section(ui, tr!("settings-connections"), None, None, |ui| {
-        setting_row(ui, tr!("settings-stream-deck"), Some(tr!("settings-stream-deck-desc")), |ui| {
-            toggle(ui, &mut remote_enabled, tr!("settings-stream-deck"));
-        });
-        divider(ui);
+        // A Stream Deck plugs into a computer.
+        if !PHONE {
+            setting_row(ui, tr!("settings-stream-deck"), Some(tr!("settings-stream-deck-desc")), |ui| {
+                toggle(ui, &mut remote_enabled, tr!("settings-stream-deck"));
+            });
+            divider(ui);
+        }
         let busy = app.lastfm_busy.load(Ordering::Relaxed);
         let available = crate::lastfm::available();
         let desc = match &app.lastfm_user {
@@ -4398,6 +4453,9 @@ fn eq_preset_message(name: &str) -> Option<&'static str> {
 /// Settings › Playback › Equalizer.
 fn settings_equalizer(app: &mut App, ui: &mut Ui) {
     use crate::audio::eq;
+    if PHONE {
+        settings_headphones(app, ui);
+    }
     settings_section(ui, tr!("settings-equalizer"), None, None, |ui| {
         setting_row(ui, tr!("settings-equalizer"), Some(tr!("settings-equalizer-desc")), |ui| {
             if toggle(ui, &mut app.eq_on, tr!("settings-equalizer")).changed() {
@@ -4508,6 +4566,18 @@ pub(super) fn semitones(n: i32) -> String {
         n if n > 0 => format!("+{n}"),
         n => format!("\u{2212}{}", -n),
     }
+}
+
+/// What plays the music now, and whether each headphone keeps its own sound settings.
+fn settings_headphones(app: &mut App, ui: &mut Ui) {
+    settings_section(ui, tr!("output-title"), None, None, |ui| {
+        let now = app.headphones.output.as_ref().map_or_else(|| tr!("output-unknown").to_owned(), super::headphones::label);
+        setting_row(ui, tr!("output-playing-on"), Some(&now), |_| {});
+        divider(ui);
+        setting_row(ui, tr!("output-profiles"), Some(tr!("output-profiles-desc")), |ui| {
+            toggle(ui, &mut app.headphones.on, tr!("output-profiles"));
+        });
+    });
 }
 
 /// The equalizer's bands as vertical sliders, over the curve they make together.
@@ -4805,16 +4875,22 @@ fn setting_row_response(ui: &mut Ui, title: &str, desc: Option<&str>, control_w:
     // more, as wide as it was last frame, so the text never runs under it.
     let drawn = ui.scope_id().with(("setting-control", title));
     let control_w = control_w.max(ui.data(|d| d.get_temp::<f32>(drawn)).unwrap_or(0.0));
-    let text_w = (w - control_w - 20.0).max(200.0);
+    // On a phone the room is a control's own width (a switch is narrow), and a control too
+    // wide to sit beside the text goes under it rather than over it.
+    let used_id = ui.scope_id().with(("setting-control-used", title));
+    let control_w = if PHONE { ui.data(|d| d.get_temp::<f32>(used_id)).unwrap_or(control_w) } else { control_w };
+    let stacked = PHONE && w - control_w - 20.0 < 170.0;
+    let text_w = if stacked { w } else if PHONE { w - control_w - 20.0 } else { (w - control_w - 20.0).max(200.0) };
     let base = widgets::ui_base();
     let title_g = widgets::galley_based(ui, title, theme::semibold(14.5), theme::text(), text_w, base);
     // Up to three lines, and as many again for each line the description starts itself.
     let desc_g = desc.map(|d| widgets::galley_wrapped_based(ui, d, theme::regular(12.5), theme::text_dim(), text_w, 3 * (1 + d.matches('\n').count()), base));
     let text_h = title_g.size().y + desc_g.as_ref().map_or(0.0, |g| g.size().y + 3.0);
-    let h = (text_h + 26.0).max(58.0);
+    const UNDER: f32 = 46.0;
+    let h = if stacked { text_h + 26.0 + UNDER } else { (text_h + 26.0).max(58.0) };
     let (rect, row) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     let fade = if ui.is_enabled() { 1.0 } else { 0.45 };
-    let top = rect.center().y - text_h / 2.0;
+    let top = if stacked { rect.top() + 13.0 } else { rect.center().y - text_h / 2.0 };
     // In a right-to-left language, the text starts at the right of its column.
     let x = |g: &egui::Galley| if base.is_some() { rect.left() + text_w - g.size().x } else { rect.left() };
     let title_pos = pos2(x(&title_g), top);
@@ -4823,10 +4899,19 @@ fn setting_row_response(ui: &mut Ui, title: &str, desc: Option<&str>, control_w:
         let desc_pos = pos2(x(&g), top + title_g.size().y + 3.0);
         widgets::galley_tipped(ui, desc_pos, g, theme::with_alpha(theme::text_dim(), fade), d);
     }
-    let ctl = Rect::from_min_max(pos2(rect.left() + text_w + 20.0, rect.top()), rect.max);
-    let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(ctl).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    let ctl = if stacked {
+        Rect::from_min_max(pos2(rect.left(), rect.bottom() - UNDER - 6.0), pos2(rect.right(), rect.bottom() - 6.0))
+    } else {
+        Rect::from_min_max(pos2(rect.left() + text_w + 20.0, rect.top()), rect.max)
+    };
+    let layout = if stacked { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+    let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(ctl).layout(layout));
     control(&mut cui);
     let used = cui.min_rect().width();
+    if PHONE && ui.data(|d| d.get_temp::<f32>(used_id)).is_none_or(|last| (last - used).abs() > 0.5) {
+        ui.data_mut(|d| d.insert_temp(used_id, used));
+        ui.ctx().request_repaint();
+    }
     if used > control_w + 0.5 {
         ui.data_mut(|d| d.insert_temp(drawn, used));
         ui.ctx().request_repaint();

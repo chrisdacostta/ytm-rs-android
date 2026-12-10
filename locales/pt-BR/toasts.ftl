@@ -55,3 +55,6 @@ recognize-play = Tocar
 recognize-playlist = Adicionar à playlist
 recognize-cancel = Cancelar
 recognize-dismiss = Fechar
+cast-refused = não começa a tocar (se estiver num par estéreo ou grupo, escolha o par ou o grupo)
+cast-unreachable = não conseguiu alcançar este aparelho (um firewall pode estar bloqueando)
+cast-lost = A conexão com o alto-falante Chromecast caiu

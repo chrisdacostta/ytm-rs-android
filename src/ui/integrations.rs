@@ -286,6 +286,15 @@ impl App {
         }
     }
 
+    /// Count what's heard for the listening stats. Runs every frame.
+    pub(super) fn sync_stats(&mut self, now: f64) {
+        let wall = self.stats_at.map_or(0.0, |t| now - t);
+        self.stats_at = Some(now);
+        let heard = self.heard_song().filter(|_| self.playing() && !self.buffering).cloned();
+        let pos = self.audio.status.position().as_secs_f64();
+        self.stats.tick(heard.as_ref().map(|t| (self.generation, t, pos)), wall);
+    }
+
     pub(super) fn lastfm_sign_in(&mut self) {
         if self.lastfm_busy.swap(true, Ordering::Relaxed) {
             return;

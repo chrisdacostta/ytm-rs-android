@@ -51,3 +51,8 @@ palette-actions = Ações
 palette-title = Paleta de comandos
 palette-search = Buscar páginas, configurações, playlists e ações
 palette-search-for = Buscar “{ $query }”
+window-more-changes = { $count ->
+    [one] + { $count } mudança a mais
+   *[other] + { $count } mudanças a mais
+}
+window-package-rpm = Baixe o novo .rpm e instale por cima deste, com sudo dnf install no Fedora ou sudo zypper install --oldpackage --allow-unsigned-rpm no openSUSE.

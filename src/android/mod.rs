@@ -86,6 +86,28 @@ fn string_method(method: &str) -> Option<String> {
     }).ok().flatten()
 }
 
+/// What the music plays through now: its kind ("speaker", "wired", "usb" or
+/// "bluetooth") and the name the device gives itself.
+pub fn audio_output() -> Option<(String, String)> {
+    let out = string_method("audioOutput")?;
+    let (kind, name) = out.split_once('\t').unwrap_or((&out, ""));
+    Some((kind.to_owned(), name.to_owned()))
+}
+
+/// The installed app's versionCode, which every update raises.
+pub fn version_code() -> Option<u64> {
+    string_method("versionCode")?.parse().ok()
+}
+
+/// Open a link in the browser (or the app that takes it).
+pub fn open_url(url: &str) {
+    let _ = with_activity(|env, activity| {
+        let url = env.new_string(url)?;
+        env.call_method(activity, "openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&url)])?;
+        Ok(())
+    });
+}
+
 pub fn time_zone() -> String {
     string_method("timeZone").unwrap_or_else(|| "UTC".into())
 }
@@ -202,6 +224,7 @@ extern "system" fn Java_org_ytmrs_android_PlayerActivity_jamLink(
 }
 
 pub mod media;
+pub mod update;
 
 pub fn set_event_loop_wake(wake: Option<EventLoopWake>) {
     *EVENT_LOOP_WAKE.lock().unwrap() = wake;

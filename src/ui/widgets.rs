@@ -956,14 +956,18 @@ pub fn kept_downloaded(ui: &Ui, target: &Target) -> bool {
     ui.ctx().data(|d| d.get_temp::<std::sync::Arc<Vec<String>>>(egui::Id::unique("kept-downloaded"))).is_some_and(|k| k.contains(id))
 }
 
+/// The colour of the downloaded mark.
+const DOWNLOADED: Color32 = Color32::from_rgb(0x1d, 0xb9, 0x54);
+
 /// Room the download mark takes at the start of a line, its gap after included.
 pub const DOWNLOAD_MARK_W: f32 = 18.0;
 
 /// The mark of a downloaded song or a playlist kept downloaded, at the start of a line
 /// whose middle is `y`: an arrow down in a filled circle, as other music apps show it.
-/// `alpha` fades it with the line it's on.
+/// `alpha` fades it with the line it's on. Always green, whatever the theme: an accent
+/// taken from a black-and-white cover would turn it grey, and then it reads as missing.
 pub fn download_mark(ui: &Ui, x: f32, y: f32, alpha: f32) {
-    let accent = ui.ctx().data(|d| d.get_temp::<Color32>(egui::Id::unique("accent"))).unwrap_or(theme::RED);
+    let accent = DOWNLOADED;
     let c = pos2(x + 6.5, y);
     ui.painter().circle_filled(c, 6.5, theme::with_alpha(accent, alpha));
     // Dark or white, whichever reads better on the accent.
@@ -1245,7 +1249,7 @@ pub fn song_actions(ui: &mut Ui, t: &Track, album: Option<&str>, liked: bool, re
     }
     match crate::downloads::file_for(t) {
         Some(path) => {
-            let label = if cfg!(target_os = "android") { "Export to Files" } else { crate::tr!("widget-show-in-folder") };
+            let label = if cfg!(target_os = "android") { crate::tr!("mobile-export-to-files") } else { crate::tr!("widget-show-in-folder") };
             if menu_action(ui, Some(icon::FOLDER_OPEN), label) {
                 crate::downloads::show_file(&path);
             }
