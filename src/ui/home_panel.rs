@@ -12,7 +12,7 @@ const GAP: f32 = 10.0;
 
 pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     let accent = app.accent_color();
-    update_banner(app, ui, accent);
+    update_banner(ui, accent);
     greeting(app, ui);
     pick_up(app, ui, accent);
     ranking(app, ui, accent);
@@ -20,37 +20,62 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     ui.add_space(6.0);
 }
 
-/// A newer version of the app, when there is one: a tap downloads it.
-fn update_banner(app: &mut App, ui: &mut Ui, accent: Color32) {
+/// A newer version of the app, when there is one: a tap downloads it here, showing how
+/// far it got, then Android asks to install it over this one.
+fn update_banner(ui: &mut Ui, accent: Color32) {
+    use crate::android::update::{self, Status};
     let ctx = ui.ctx().clone();
-    crate::android::update::check_once(move || ctx.request_repaint());
-    let Some(found) = crate::android::update::available() else { return };
+    update::check_once(move || ctx.request_repaint());
+    let (found, title, sub, progress) = match update::status() {
+        Status::None => return,
+        Status::Available(a) => {
+            let sub = crate::tr!("update-tap", version = a.version.as_str());
+            (a, crate::tr!("update-available").to_owned(), sub, None)
+        }
+        Status::Downloading(a, p) => {
+            let pct = (p * 100.0).round() as i64;
+            (a, crate::tr!("update-downloading-pct", percent = pct), crate::tr!("update-keep-open").to_owned(), Some(p))
+        }
+        Status::Installing(a, _) => (a, crate::tr!("update-ready").to_owned(), crate::tr!("update-install-tap").to_owned(), Some(1.0)),
+        Status::Failed(a, _) => (a, crate::tr!("update-failed").to_owned(), crate::tr!("update-retry").to_owned(), None),
+    };
     let later = egui::Id::unique(("update-later", found.version.as_str()));
-    if ui.ctx().data(|d| d.get_temp::<bool>(later)).unwrap_or(false) {
+    if progress.is_none() && ui.ctx().data(|d| d.get_temp::<bool>(later)).unwrap_or(false) {
         return;
     }
     ui.add_space(4.0);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::click());
-    let response = widgets::named(response, crate::tr!("update-available"));
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 68.0), Sense::click());
+    let response = widgets::named(response, &title);
     ui.painter().rect_filled(rect, RADIUS, theme::with_alpha(accent, if response.hovered() { 0.30 } else { 0.22 }));
-    let badge = pos2(rect.left() + 32.0, rect.center().y);
+    let badge = pos2(rect.left() + 32.0, rect.center().y - 2.0);
     ui.painter().circle_filled(badge, 20.0, accent);
     widgets::icon_at(ui, badge, icon::DOWNLOAD, 18.0, theme::on_fill(accent));
-    // "Later", on the right, hides it until the app opens again.
-    let later_font = theme::semibold(13.0);
-    let later_w = ui.painter().layout_no_wrap(crate::tr!("update-later").to_owned(), later_font.clone(), Color32::PLACEHOLDER).size().x + 24.0;
-    let later_rect = Rect::from_min_max(pos2(rect.right() - later_w, rect.top()), rect.right_bottom());
-    let later_hit = widgets::named(ui.interact(later_rect, ui.scope_id().with("update-later"), Sense::click()), crate::tr!("update-later"));
-    ui.painter().text(later_rect.center(), egui::Align2::CENTER_CENTER, crate::tr!("update-later"), later_font, theme::text_dim());
+    // "Later", on the right, hides it until the app opens again; not while downloading.
+    let mut right = rect.right() - 12.0;
+    let mut later_hit = None;
+    if progress.is_none() {
+        let font = theme::semibold(13.0);
+        let w = ui.painter().layout_no_wrap(crate::tr!("update-later").to_owned(), font.clone(), Color32::PLACEHOLDER).size().x + 24.0;
+        let r = Rect::from_min_max(pos2(rect.right() - w, rect.top()), rect.right_bottom());
+        later_hit = Some(widgets::named(ui.interact(r, ui.scope_id().with("update-later"), Sense::click()), crate::tr!("update-later")));
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, crate::tr!("update-later"), font, theme::text_dim());
+        right = r.left();
+    }
     let left = badge.x + 32.0;
-    let w = (later_rect.left() - left).max(40.0);
-    widgets::text_at(ui, pos2(left, rect.top() + 13.0), crate::tr!("update-available"), theme::bold(15.0), theme::text(), w);
-    widgets::text_at(ui, pos2(left, rect.top() + 34.0), &crate::tr!("update-tap", version = found.version.as_str()), theme::regular(12.5), theme::text_dim(), w);
-    if later_hit.clicked() {
+    let w = (right - left).max(40.0);
+    widgets::text_at(ui, pos2(left, rect.top() + 12.0), &title, theme::bold(15.0), theme::text(), w);
+    widgets::text_at(ui, pos2(left, rect.top() + 33.0), &sub, theme::regular(12.5), theme::text_dim(), w);
+    if let Some(p) = progress {
+        let track = Rect::from_min_max(pos2(left, rect.bottom() - 11.0), pos2(rect.right() - 16.0, rect.bottom() - 7.0));
+        ui.painter().rect_filled(track, 2.0, theme::glass(0.15));
+        let done = Rect::from_min_max(track.min, pos2(track.left() + track.width() * p, track.max.y));
+        ui.painter().rect_filled(done, 2.0, accent);
+    }
+    if later_hit.is_some_and(|r| r.clicked()) {
         ui.ctx().data_mut(|d| d.insert_temp(later, true));
-    } else if response.clicked() {
-        crate::android::open_url(&found.url);
-        app.toast(crate::tr!("update-downloading"));
+    } else if response.clicked() && !matches!(update::status(), Status::Downloading(..)) {
+        let ctx = ui.ctx().clone();
+        update::start(move || ctx.request_repaint());
     }
     ui.add_space(GAP);
 }

@@ -66,6 +66,11 @@ home-ranking-start = Play some music to start your ranking
 
 ## A new version of the phone app.
 update-available = New version available
-update-tap = Tap to download · { $version }
+update-tap = Tap to download and install · { $version }
 update-later = Later
-update-downloading = Downloading… open the file to install it over this one: nothing is lost.
+update-downloading-pct = Downloading update… { $percent }%
+update-keep-open = Keep the app open until it finishes
+update-ready = Ready to install
+update-install-tap = Confirm on the screen Android shows, or tap here again
+update-failed = The update didn't download
+update-retry = Tap to try again
