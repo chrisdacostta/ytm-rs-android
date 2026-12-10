@@ -292,6 +292,12 @@ impl App {
                 self.backend.request(Req::RemoveRating { video_id, was_disliked: true });
             }
             Action::RemoveLike(track) => self.request_unlike(Unlike::Rating(track)),
+            #[cfg(target_os = "android")]
+            Action::SendToFriends(kind, id, title, subtitle, thumb) => {
+                self.social_send = Some(crate::social::Item { target_kind: kind.to_owned(), target_id: id, title, subtitle, thumb, note: None });
+            }
+            #[cfg(not(target_os = "android"))]
+            Action::SendToFriends(..) => {}
             Action::Share(target) => {
                 self.share_pending = Some(share_url(&target));
                 self.toast(crate::tr!("status-link-copied"));

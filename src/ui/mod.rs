@@ -43,6 +43,8 @@ mod seek_wheel;
 mod shell;
 mod shuffle;
 mod stats;
+#[cfg(target_os = "android")]
+mod social;
 mod headphones;
 #[cfg(target_os = "android")]
 mod home_panel;
@@ -109,6 +111,8 @@ pub enum Page {
     Jam,
     /// Listening stats (beta).
     Stats,
+    /// Friends (beta): feed, inbox and profile. Android only.
+    Social,
 }
 
 #[derive(Clone, Copy, PartialEq, Hash, Debug)]
@@ -305,6 +309,9 @@ pub enum Action {
     RemoveLike(Track),
     RemoveDislike(String),
     Share(Target),
+    /// Send to a friend or share to the friends' feed (phone): kind ("song", "playlist"
+    /// or "album"), id, title, subtitle and a thumbnail.
+    SendToFriends(&'static str, String, String, String, Option<String>),
     /// Keep a playlist at the top of the sidebar and Library › Playlists (true), or not.
     Pin(String, bool),
     AddToPlaylist(Vec<Track>),
@@ -503,6 +510,13 @@ pub struct App {
     welcomed_now: bool,
     /// The versionCode whose "what's new" was seen.
     seen_version: Option<u64>,
+    /// Friends: profile, feed and inbox (beta), its page's state, and what is being sent.
+    #[cfg(target_os = "android")]
+    social: crate::social::Social,
+    #[cfg(target_os = "android")]
+    social_view: social::View,
+    #[cfg(target_os = "android")]
+    social_send: Option<crate::social::Item>,
     /// When the stats last counted, in the frame clock's seconds.
     stats_at: Option<f64>,
     /// Last session's song, restored paused: Play starts it from here.
@@ -1100,6 +1114,11 @@ impl App {
             crate::transfer::Transfer::new(backend.data_dir(), Arc::new(move || b.wake()))
         };
         let hotkeys = hotkeys::State::new(backend.data_dir());
+        #[cfg(target_os = "android")]
+        let social = {
+            let b = backend.clone();
+            crate::social::Social::new(backend.data_dir(), move || b.wake())
+        };
         let mut app = Self {
             backend,
             audio,
@@ -1124,6 +1143,12 @@ impl App {
             welcomed: get("welcomed").is_some_and(|v| v == "1") || get("high_quality").is_some(),
             welcomed_now: false,
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
+            #[cfg(target_os = "android")]
+            social,
+            #[cfg(target_os = "android")]
+            social_view: Default::default(),
+            #[cfg(target_os = "android")]
+            social_send: None,
             stats_at: None,
             resume_at: None,
             resume_counts: false,
@@ -2209,6 +2234,8 @@ impl eframe::App for App {
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
         #[cfg(target_os = "android")]
         welcome::overlays(self, &ctx);
+        #[cfg(target_os = "android")]
+        social::send_sheet(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("download-progress"), progress));

@@ -7,8 +7,9 @@ use super::{App, widgets};
 use crate::theme;
 
 /// What's new in this version, shown once after updating to it.
-fn news() -> [&'static str; 5] {
+fn news() -> [&'static str; 6] {
     [
+        crate::tr!("whatsnew-friends"),
         crate::tr!("whatsnew-update"),
         crate::tr!("whatsnew-home"),
         crate::tr!("whatsnew-ranking"),

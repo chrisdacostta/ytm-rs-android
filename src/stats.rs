@@ -110,8 +110,9 @@ impl Stats {
     /// or `None` while nothing plays (paused, buffering, stopped). `wall`: seconds since
     /// the last call. What counts is how far the song moved on, up to the time that
     /// passed: a seek ahead isn't listening, and a while asleep in the background is.
-    pub fn tick(&mut self, heard: Option<(u64, &crate::model::Track, f64)>, wall: f64) {
-        let Some((generation, track, pos)) = heard else { return };
+    /// True when this call counted the song as played.
+    pub fn tick(&mut self, heard: Option<(u64, &crate::model::Track, f64)>, wall: f64) -> bool {
+        let Some((generation, track, pos)) = heard else { return false };
         let fresh = self.current.as_ref().is_none_or(|c| c.generation != generation || c.id != track.id);
         if fresh {
             self.current = Some(Current { generation, id: track.id.clone(), secs: 0.0, pos, counted: false });
@@ -129,13 +130,14 @@ impl Stats {
             }
         }
         if dt <= 0.0 {
-            return;
+            return false;
         }
         let current = self.current.as_mut().expect("set above");
         current.secs += dt;
         let day = self.data.days.entry(today()).or_default().entry(track.id.clone()).or_default();
         day.secs += dt;
-        if !current.counted && current.secs >= PLAY_SECS {
+        let played = !current.counted && current.secs >= PLAY_SECS;
+        if played {
             current.counted = true;
             day.plays += 1;
         }
@@ -143,6 +145,7 @@ impl Stats {
         if self.unsaved >= SAVE_EVERY {
             self.save();
         }
+        played
     }
 
     pub fn save(&mut self) {

@@ -1032,6 +1032,14 @@ pub fn card_menu_contents(ui: &mut Ui, c: &Card, liked: bool, pin: Option<bool>,
             if menu_action(ui, None, crate::tr!("settings-open")) {
                 acts.push(Action::Open(t.clone()));
             }
+            if cfg!(target_os = "android")
+                && let Target::Album(id) | Target::Playlist(id) = t
+                && menu_action(ui, Some(icon::USERS), crate::tr!("social-send-menu"))
+            {
+                let kind = if matches!(t, Target::Album(_)) { "album" } else { "playlist" };
+                let thumb = c.thumbs.iter().min_by_key(|th| th.width.abs_diff(226)).map(|th| th.url.clone());
+                acts.push(Action::SendToFriends(kind, id.clone(), c.title.clone(), c.subtitle.clone(), thumb));
+            }
             if matches!(t, Target::Album(_) | Target::Playlist(_)) && menu_action(ui, Some(icon::DOWNLOAD), crate::tr!("settings-download")) {
                 acts.push(Action::DownloadMany(Some(t.clone()), c.title.clone(), None));
             }
@@ -1246,6 +1254,11 @@ pub fn song_actions(ui: &mut Ui, t: &Track, album: Option<&str>, liked: bool, re
     }
     if menu_action(ui, None, crate::tr!("ui-copy-link")) {
         acts.push(Action::Share(Target::Song(t.clone())));
+    }
+    if cfg!(target_os = "android") && menu_action(ui, Some(icon::USERS), crate::tr!("social-send-menu")) {
+        let artist = t.artists.first().map(|a| a.name.clone()).unwrap_or_default();
+        let thumb = t.thumbs.iter().min_by_key(|th| th.width.abs_diff(226)).map(|th| th.url.clone());
+        acts.push(Action::SendToFriends("song", t.id.clone(), t.title.clone(), artist, thumb));
     }
     match crate::downloads::file_for(t) {
         Some(path) => {

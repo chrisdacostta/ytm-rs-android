@@ -16,6 +16,7 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     greeting(app, ui);
     pick_up(app, ui, accent);
     ranking(app, ui, accent);
+    friends(app, ui, accent);
     shortcuts(app, ui);
     ui.add_space(6.0);
 }
@@ -156,6 +157,43 @@ fn ranking(app: &mut App, ui: &mut Ui, accent: Color32) {
     widgets::text_at(ui, pos2(left, rect.top() + 35.0), &sub, theme::regular(12.5), theme::text_dim(), w);
     if response.clicked() {
         app.actions.push(Action::Go(Page::Stats));
+    }
+    ui.add_space(GAP);
+}
+
+/// The way into Friends (beta), with how many songs friends sent that are not seen yet.
+fn friends(app: &mut App, ui: &mut Ui, accent: Color32) {
+    if !app.social_view.loaded {
+        app.social_view.loaded = true;
+        app.social.refresh();
+    }
+    let (has_profile, unread) = {
+        let s = app.social.state();
+        (s.me.is_some(), s.me.as_ref().map_or(0, |m| m.unread))
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::click());
+    let response = widgets::named(response, crate::tr!("social-title"));
+    ui.painter().rect_filled(rect, RADIUS, theme::glass(if response.hovered() { 0.12 } else { 0.08 }));
+    let badge = pos2(rect.left() + 32.0, rect.center().y);
+    ui.painter().circle_filled(badge, 20.0, theme::with_alpha(accent, 0.25));
+    widgets::icon_at(ui, badge, icon::USERS, 19.0, accent);
+    let chevron = pos2(rect.right() - 18.0, rect.center().y);
+    widgets::icon_at(ui, chevron, icon::CHEVRON_RIGHT, 16.0, theme::text_dim());
+    let mut right = chevron.x - 16.0;
+    if unread > 0 {
+        let count = unread.min(99).to_string();
+        let pill = Rect::from_center_size(pos2(right - 12.0, rect.center().y), vec2(24.0, 20.0));
+        ui.painter().rect_filled(pill, 10.0, accent);
+        ui.painter().text(pill.center(), egui::Align2::CENTER_CENTER, count, theme::bold(12.0), theme::on_fill(accent));
+        right = pill.left() - 8.0;
+    }
+    let left = badge.x + 32.0;
+    let sub = if has_profile { crate::tr!("home-friends-sub") } else { crate::tr!("home-friends-start") };
+    let w = (right - left).max(40.0);
+    widgets::text_at(ui, pos2(left, rect.top() + 14.0), crate::tr!("social-title"), theme::bold(15.0), theme::text(), w);
+    widgets::text_at(ui, pos2(left, rect.top() + 35.0), sub, theme::regular(12.5), theme::text_dim(), w);
+    if response.clicked() {
+        app.actions.push(Action::Go(Page::Social));
     }
     ui.add_space(GAP);
 }
