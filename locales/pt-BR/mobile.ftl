@@ -74,3 +74,17 @@ update-ready = Pronta para instalar
 update-install-tap = Confirme na tela do Android, ou toque aqui de novo
 update-failed = Não deu para baixar a atualização
 update-retry = Toque para tentar de novo
+
+## O primeiro acesso no celular, e as novidades depois de atualizar.
+welcome-title = Bem-vindo
+welcome-sub = Sua música, do seu jeito: ouça, baixe e veja o seu ranking.
+welcome-google = Entrar com Google
+welcome-guest = Continuar sem conta
+welcome-note = Você pode entrar depois em Ajustes › Conta.
+whatsnew-title = Novidades
+whatsnew-update = As atualizações agora baixam dentro do app, com o progresso, e instalam por cima: nada se perde.
+whatsnew-home = Início nova: continuar ouvindo, o ranking da sua semana e atalhos.
+whatsnew-ranking = Meu Ranking (beta): suas músicas e artistas mais ouvidos.
+whatsnew-sound = Ajustes de som por fone, e Android Auto no carro.
+whatsnew-downloads = As músicas baixadas voltam a aparecer com a seta verde.
+whatsnew-ok = Entendi

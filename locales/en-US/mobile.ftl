@@ -74,3 +74,17 @@ update-ready = Ready to install
 update-install-tap = Confirm on the screen Android shows, or tap here again
 update-failed = The update didn't download
 update-retry = Tap to try again
+
+## The phone's first start, and what's new after an update.
+welcome-title = Welcome
+welcome-sub = Your music, your way: listen, download and see your ranking.
+welcome-google = Sign in with Google
+welcome-guest = Continue without an account
+welcome-note = You can sign in later in Settings › Account.
+whatsnew-title = What's new
+whatsnew-update = Updates download inside the app, with their progress, and install over it: nothing is lost.
+whatsnew-home = A new Home: continue listening, your week's ranking and shortcuts.
+whatsnew-ranking = My Ranking (beta): your most played songs and artists.
+whatsnew-sound = Sound settings per headphone, and Android Auto in the car.
+whatsnew-downloads = Downloaded songs are marked in green again.
+whatsnew-ok = Got it
