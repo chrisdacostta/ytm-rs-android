@@ -2,25 +2,36 @@
 
 //! Play on a TV (see `crate::tv`), on screen.
 //!
-//! On a TV the app is a receiver: a full-screen "now playing" that phones on the same
-//! Wi-Fi find and play on. On a phone, the TV button on Home opens a sheet to pick a TV;
-//! once connected the phone's queue moves to the TV, the player bar shows what the TV
-//! plays, and the play buttons and songs tapped all go to the TV.
+//! On a TV the app opens on a wall of covers, ready for phones on the same Wi-Fi to find
+//! it and play on it; OK on the remote goes into the whole app, which the remote gets
+//! around (see `dpad`). Music a phone sends opens now playing. A phone can sign the TV in
+//! to its account, and the TV goes back to that account whenever that phone connects.
+//!
+//! On a phone, the TV button on Home opens a sheet to pick a TV; once connected the
+//! phone's queue moves to the TV, the player bar shows what the TV plays, and the play
+//! buttons and songs tapped all go to the TV.
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
 
 use egui::{Align2, Color32, Key, Rect, Sense, Ui, pos2, vec2};
 
 use super::brand::{cover_tiles, ease, gradient, logo, since, tile_colour};
-use super::{Action, App, widgets};
+use super::{Action, App, dpad, widgets};
+use crate::backend::Req;
 use crate::model::Target;
 use crate::theme::{self, icon};
-use crate::tv::{self, Cmd, Found, Link, Scan, State, Status};
+use crate::tv::{self, Cmd, Event, Found, Link, Scan, State, Status};
 
 /// The sheet's height, at most.
 const SHEET: f32 = 640.0;
+/// How long the TV shows its wall of covers on opening, seconds, before the app.
+const SPLASH: f64 = 6.0;
 
 #[derive(Default)]
 pub(super) struct Tv {
@@ -34,16 +45,38 @@ pub(super) struct Tv {
     /// What the TV mode on Android was last set to.
     mode_applied: Option<bool>,
     name: String,
-    ip: Option<std::net::Ipv4Addr>,
     link: Option<Link>,
     scan: Option<Scan>,
     sheet: bool,
     typed: String,
+    /// On the TV: in the app, past the wall of covers.
+    pub(super) browsing: bool,
+    /// On the TV: the phones that said who they are, by connection.
+    phones: Vec<(u64, Phone)>,
+    /// On the TV: the phone whose account it's signed in with.
+    pub(super) owner: Option<String>,
+    /// This phone, to TVs: the same every time.
+    pub(super) my_id: String,
+    /// A sign-in made on this phone for the TV, once it's done: the cookies, or why not.
+    for_tv: Arc<Mutex<Option<Result<String, String>>>>,
+    signing_in: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Debug)]
+struct Phone {
+    id: String,
+    name: String,
 }
 
 impl Tv {
-    pub(super) fn new(receiver_setting: Option<bool>) -> Self {
-        Self { receiver_setting, ..Self::default() }
+    pub(super) fn new(receiver_setting: Option<bool>, my_id: Option<String>, owner: Option<String>) -> Self {
+        let my_id = my_id.filter(|i| !i.is_empty()).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        Self { receiver_setting, my_id, owner: owner.filter(|o| !o.is_empty()), ..Self::default() }
+    }
+
+    /// A real TV, run by its remote (not a phone made a TV, which is run by touch).
+    pub(super) fn remote(&self) -> bool {
+        self.receiving() && self.is_tv == Some(true)
     }
 
     /// Whether this device plays for phones: a TV, unless switched off, or anything
@@ -108,8 +141,10 @@ pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
         if receiving {
             // A TV is never a phone's remote too.
             app.tv.link = None;
-            app.tv.ip = tv::local_ip();
             app.tv.receiver_error = None;
+            app.tv.browsing = false;
+            // Signing in, and the welcome, come from phones.
+            app.welcomed = true;
             match tv::Receiver::start(app.tv.name.clone(), waker(ctx)) {
                 Ok(r) => app.tv.receiver = Some(r),
                 Err(e) => {
@@ -119,12 +154,21 @@ pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
             }
         } else {
             app.tv.receiver = None;
+            app.tv.phones.clear();
         }
     }
+    let remote = app.tv.remote() && app.tv.browsing;
+    dpad::set_on(ctx, remote);
+    if remote {
+        tv_zoom(ctx);
+    }
     if let Some(r) = &app.tv.receiver {
-        let cmds = r.drain();
-        for cmd in cmds {
-            run(app, cmd);
+        let events = r.drain();
+        for event in events {
+            match event {
+                Event::Cmd(peer, cmd) => run(app, ctx, peer, *cmd),
+                Event::Left(peer) => app.tv.phones.retain(|(p, _)| *p != peer),
+            }
         }
         let state = state(app);
         if let Some(r) = &app.tv.receiver {
@@ -133,6 +177,16 @@ pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
         if app.playing() {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
+    }
+    let done = app.tv.for_tv.lock().unwrap().take();
+    match done {
+        Some(Ok(cookie)) => {
+            if send(app, Cmd::Account { cookie }) {
+                app.toast(crate::tr!("tv-account-sent"));
+            }
+        }
+        Some(Err(e)) => app.toast(crate::tr!("login-failed", error = e.as_str())),
+        None => {}
     }
     if let Some(link) = &app.tv.link {
         match link.status() {
@@ -165,12 +219,90 @@ fn state(app: &App) -> State {
         volume: (app.audio.volume() * 100.0).round() / 100.0,
         queue: app.queue.entries.iter().take(500).map(|e| tv::Song { title: e.track.title.clone(), artist: e.track.artist_line() }).collect(),
         index: app.queue.index,
+        account: app.tv.owner.clone().filter(|_| app.logged_in),
     }
 }
 
+/// A TV app's size: the screen as 540 points tall (a 1080p TV at its usual density),
+/// whatever the TV says its density is, so a 4K TV or one at another density shows the
+/// same picture.
+fn tv_zoom(ctx: &egui::Context) {
+    let tall = ctx.viewport_rect().height() * ctx.zoom_factor();
+    let want = (tall / 540.0).clamp(0.75, 4.0);
+    if (ctx.zoom_factor() - want).abs() > 0.01 {
+        ctx.set_zoom_factor(want);
+    }
+}
+
+/// The accounts phones signed this TV in with, by phone: kept with the passwords, for
+/// when each phone is back.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct Saved {
+    name: String,
+    cookie: String,
+}
+
+const ACCOUNTS: &str = "tv accounts";
+
+fn load_accounts(dir: &std::path::Path) -> HashMap<String, Saved> {
+    crate::vault::get(ACCOUNTS, dir).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn save_accounts(dir: &std::path::Path, accounts: &HashMap<String, Saved>) {
+    if let Err(e) = crate::vault::set(ACCOUNTS, dir, &serde_json::to_vec(accounts).unwrap_or_default()) {
+        log::warn!("tv accounts: {e:#}");
+    }
+}
+
+/// Sign the TV in with phone `id`'s account: `cookie`, or the one kept for it. The account
+/// signed in now keeps its newest cookies, for when its own phone is back.
+fn use_account(app: &mut App, id: &str, name: &str, cookie: Option<String>) {
+    let dir = app.backend.data_dir().to_owned();
+    let mut saved = load_accounts(&dir);
+    let Some(cookie) = cookie.or_else(|| saved.get(id).map(|s| s.cookie.clone())) else { return };
+    if let (Some(owner), Some(now)) = (app.tv.owner.clone(), app.backend.api().account())
+        && owner != id
+        && let Some(s) = saved.get_mut(&owner)
+    {
+        s.cookie.clone_from(&now.cookie);
+    }
+    saved.insert(id.to_owned(), Saved { name: name.to_owned(), cookie: cookie.clone() });
+    save_accounts(&dir, &saved);
+    app.tv.owner = Some(id.to_owned());
+    app.backend.request(Req::SetCookie(cookie));
+    app.toast(crate::tr!("tv-using-account", name = name));
+}
+
 /// A phone's command, on the TV.
-fn run(app: &mut App, cmd: Cmd) {
+fn run(app: &mut App, ctx: &egui::Context, peer: u64, cmd: Cmd) {
+    let from = app.tv.phones.iter().find(|(p, _)| *p == peer).map(|(_, f)| f.clone());
+    // Music sent opens now playing, over the app.
+    if matches!(cmd, Cmd::Play { .. } | Cmd::Shuffle { .. } | Cmd::Collection { .. } | Cmd::Radio { .. } | Cmd::Mix { .. }) {
+        if !app.tv.browsing {
+            enter(app, ctx);
+        }
+        app.np_open = true;
+        if let Some(f) = &from {
+            app.toast(crate::tr!("tv-from-phone", name = f.name.as_str()));
+        }
+    }
+    if matches!(cmd, Cmd::Open { .. }) && !app.tv.browsing {
+        enter(app, ctx);
+    }
     match cmd {
+        Cmd::Hello { name, id } => {
+            app.toast(crate::tr!("tv-phone-connected", name = name.as_str()));
+            // The TV goes back to this phone's account, if it signed the TV in before.
+            if app.tv.owner.as_deref() != Some(id.as_str()) && load_accounts(app.backend.data_dir()).contains_key(&id) {
+                use_account(app, &id, &name, None);
+            }
+            app.tv.phones.retain(|(p, _)| *p != peer);
+            app.tv.phones.push((peer, Phone { id, name }));
+        }
+        Cmd::Account { cookie } => match from {
+            Some(f) => use_account(app, &f.id, &f.name, Some(cookie)),
+            None => log::warn!("tv: an account from a phone that didn't say who it is"),
+        },
         Cmd::Play { tracks, index, at } => {
             app.queue_source = None;
             app.play_list_at(tracks, index, Duration::from_secs_f32(at.max(0.0)));
@@ -236,7 +368,8 @@ pub(super) fn phone_action(app: &mut App, a: Action) -> Option<Action> {
 
 /// Connect to a TV, and hand it what the phone plays, where it is in it.
 fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
-    let link = Link::connect(name, addr, waker(ctx));
+    let hello = Cmd::Hello { name: device_name(), id: app.tv.my_id.clone() };
+    let link = Link::connect(name, addr, hello, waker(ctx));
     if app.current().is_some()
         && let Some((tracks, index)) = app.queue.saved()
     {
@@ -248,6 +381,25 @@ fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
     }
     app.tv.link = Some(link);
     app.tv.scan = None;
+}
+
+/// Sign in to Google on this phone, for the TV: a sign-in of its own, which the phone
+/// hands over and keeps no copy of, so the TV and the phone never share one session.
+fn sign_in_for_tv(app: &App, ctx: &egui::Context) {
+    if app.tv.signing_in.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let (slot, busy, ctx) = (app.tv.for_tv.clone(), app.tv.signing_in.clone(), ctx.clone());
+    crate::login::spawn(crate::login::Site::Google, app.backend.login_profile(), move |outcome| {
+        let done = match outcome {
+            crate::login::Outcome::Cookie(c) => Some(Ok(c)),
+            crate::login::Outcome::Cancelled => None,
+            crate::login::Outcome::Failed(e) => Some(Err(e.to_string())),
+        };
+        *slot.lock().unwrap() = done;
+        busy.store(false, Ordering::Relaxed);
+        ctx.request_repaint();
+    });
 }
 
 fn disconnect(app: &mut App) {
@@ -574,6 +726,20 @@ fn remote(app: &mut App, ui: &mut Ui, accent: Color32) {
         send(app, Cmd::Volume { volume: v });
     }
     ui.add_space(18.0);
+    // The TV plays from this phone's account: a sign-in made here, for the TV alone.
+    if s.account.as_deref() == Some(app.tv.my_id.as_str()) {
+        let (row, _) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
+        widgets::icon_at(ui, pos2(row.left() + 10.0, row.center().y), icon::CHECK, 16.0, accent);
+        widgets::text_at(ui, pos2(row.left() + 28.0, row.top() + 5.0), crate::tr!("tv-account-mine"), theme::semibold(14.5), theme::text(), w - 28.0);
+    } else {
+        let busy = app.tv.signing_in.load(Ordering::Relaxed);
+        if wide_button(ui, crate::tr!("tv-account-use"), Some(accent)) && !busy {
+            sign_in_for_tv(app, ui.ctx());
+        }
+        ui.add_space(6.0);
+        note(ui, crate::tr!("tv-account-desc"));
+    }
+    ui.add_space(18.0);
     if !s.queue.is_empty() {
         ui.label(egui::RichText::new(crate::tr!("tv-queue")).font(theme::bold(16.0)).color(theme::text()));
         ui.add_space(6.0);
@@ -642,23 +808,19 @@ fn start_update(ctx: &egui::Context) {
     let _ = ctx;
 }
 
-/// The TV's whole screen: what plays, big, and how to play on it from a phone. Sized for
-/// a room, not a desk: everything scales with the screen, at the sizes TV apps use.
+/// Into the whole app, from the wall of covers.
+fn enter(app: &mut App, ctx: &egui::Context) {
+    app.tv.browsing = true;
+    dpad::start(ctx, ctx.content_rect().center());
+}
+
+/// The TV's opening screen: a wall of covers, how to play on it from a phone, and then
+/// the app (at once with OK). Sized for a room, not a desk: everything scales with the screen, at
+/// the sizes TV apps use.
 pub(super) fn screen(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    // The remote: OK plays or pauses, left and right skip, up updates.
-    let (ok, left, right, up) = ctx.input(|i| {
-        (i.key_pressed(Key::Enter) || i.key_pressed(Key::Space), i.key_pressed(Key::ArrowLeft), i.key_pressed(Key::ArrowRight), i.key_pressed(Key::ArrowUp))
-    });
-    if ok {
-        app.toggle();
-    }
-    if left {
-        app.prev();
-    }
-    if right {
-        app.next();
-    }
+    // The remote: OK goes in, up updates. A phone made a TV goes in by a tap.
+    let (ok, up) = ctx.input(|i| (i.key_pressed(Key::Enter) || i.key_pressed(Key::Space), i.key_pressed(Key::ArrowUp)));
     let update = update_line(&ctx);
     if up && update.is_some() {
         start_update(&ctx);
@@ -678,96 +840,60 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
     let footer_h = 52.0 * k;
     let body = Rect::from_min_max(safe.min + vec2(mx, my), safe.max - vec2(mx, my + footer_h));
     let white = |a: u8| Color32::from_white_alpha(a);
-    let track = app.playing_track().cloned();
-    match &track {
-        Some(t) => {
-            // The cover, blown up and dimmed, behind everything.
-            widgets::paint_cover_fill(ui, full, &t.thumbs, white(70));
-            p.rect_filled(full, 0.0, Color32::from_black_alpha(150));
-            let side = body.height().min(body.width() * 0.40).min(340.0 * k);
-            let art = Rect::from_min_size(pos2(body.left(), body.center().y - side / 2.0), vec2(side, side));
-            p.rect_filled(art.translate(vec2(0.0, 10.0 * k)), 22.0 * k, Color32::from_black_alpha(90));
-            widgets::paint_cover(ui, art, &t.thumbs, 18.0 * k, 1.0);
-            let x = art.right() + 48.0 * k;
-            let tw = body.right() - x;
-            let album = t.album.as_ref().map(|a| a.name.as_str()).filter(|a| !a.is_empty());
-            // The column of words, centred on the cover.
-            let height = (22.0 + 46.0 + 28.0 + if album.is_some() { 22.0 } else { 0.0 } + 24.0 + 4.0 + 12.0 + 16.0) * k;
-            let mut y = art.center().y - height / 2.0;
-            let status = if app.buffering { crate::tr!("tv-loading") } else if app.playing() { crate::tr!("tv-now-playing") } else { crate::tr!("tv-paused") };
-            widgets::text_at(ui, pos2(x, y), &status.to_uppercase(), theme::semibold(14.0 * k), accent, tw);
-            y += 22.0 * k;
-            widgets::title_at(ui, pos2(x, y), &t.title, t.explicit, theme::bold(36.0 * k), Color32::WHITE, tw);
-            y += 46.0 * k;
-            widgets::text_at(ui, pos2(x, y), &t.artist_line(), theme::regular(22.0 * k), white(215), tw);
-            y += 28.0 * k;
-            if let Some(album) = album {
-                widgets::text_at(ui, pos2(x, y), album, theme::regular(16.0 * k), white(150), tw);
-                y += 22.0 * k;
-            }
-            y += 24.0 * k;
-            let pos = app.audio.status.position_smooth().as_secs_f32();
-            let dur = app.audio.status.duration().map(|d| d.as_secs_f32()).or(t.duration.map(|d| d as f32)).unwrap_or(0.0);
-            let bar = Rect::from_min_size(pos2(x, y), vec2(tw, 4.0 * k));
-            p.rect_filled(bar, 2.0 * k, white(45));
-            if dur > 0.0 {
-                let f = (pos / dur).clamp(0.0, 1.0);
-                p.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * f, bar.height())), 2.0 * k, accent);
-            }
-            y += 12.0 * k;
-            p.text(pos2(x, y), Align2::LEFT_TOP, fmt_time(pos), theme::regular(14.0 * k), white(180));
-            p.text(pos2(bar.right(), y), Align2::RIGHT_TOP, fmt_time(dur), theme::regular(14.0 * k), white(180));
-            if app.playing() || app.buffering {
-                ctx.request_repaint_after(Duration::from_millis(250));
-            }
-        }
-        None => {
-            // Opening: a wall of covers in columns, drifting, under a dark veil, and how to
-            // play on this TV in the middle of it.
-            let t = since(&ctx, "tv-open", 2.0);
-            let tiles = cover_tiles(app, 90);
-            mosaic(ui, full, &tiles, ease(t, 0.0, 1.2));
-            gradient(&p, Rect::from_min_max(full.min, pos2(full.right(), full.center().y)), Color32::from_black_alpha(200), Color32::from_black_alpha(120));
-            gradient(&p, Rect::from_min_max(pos2(full.left(), full.center().y), full.max), Color32::from_black_alpha(120), Color32::from_black_alpha(230));
-            let a = ease(t, 0.4, 0.7);
-            let rise = 24.0 * k * (1.0 - a);
-            let steps = crate::tr!("tv-ready-steps", name = app.tv.name.as_str());
-            let wrap = (body.width() * 0.7).min(620.0 * k);
-            let mut job = egui::text::LayoutJob::simple(steps, theme::regular(18.0 * k), white(220).gamma_multiply(a), wrap);
-            job.halign = egui::Align::Center;
-            let g = p.layout_job(job);
-            let width = (g.size().x.max(420.0 * k) + 80.0 * k).min(body.width());
-            let height = 204.0 * k + g.size().y;
-            // Centred, and below the update line when there's one.
-            let top = if update.is_some() { safe.top() + my + 46.0 * k } else { body.top() };
-            let cy = body.center().y.max(top + height / 2.0);
-            let panel = Rect::from_center_size(pos2(body.center().x, cy + rise), vec2(width, height));
-            p.rect_filled(panel, 24.0 * k, Color32::from_rgba_unmultiplied(12, 10, 14, (205.0 * a) as u8));
-            p.rect_stroke(panel, 24.0 * k, egui::Stroke::new(1.0, white((22.0 * a) as u8)), egui::StrokeKind::Inside);
-            let c = pos2(panel.center().x, panel.top() + 64.0 * k);
-            let beat = ((ui.input(|i| i.time) * 1.6).sin() as f32 * 0.5 + 0.5) * 0.08;
-            p.circle_filled(c, 38.0 * k * (1.0 + beat), theme::with_alpha(accent, 0.16 * a));
-            logo(&p, c, 56.0 * k, a);
-            p.text(c + vec2(0.0, 70.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(36.0 * k), Color32::WHITE.gamma_multiply(a));
-            p.galley(pos2(panel.center().x, c.y + 100.0 * k), g, Color32::WHITE);
-            ctx.request_repaint();
-        }
-    }
-    // The footer: who's connected, this TV's name and address, and the remote's keys.
+    let tap = ui.interact(full, ui.scope_id().with("tv-wall"), Sense::click()).clicked();
+    // A wall of covers in columns, drifting, under a dark veil, and how to play on this TV
+    // in the middle of it.
+    let t = since(&ctx, "tv-open", 2.0);
+    let tiles = cover_tiles(app, 90);
+    mosaic(ui, full, &tiles, ease(t, 0.0, 1.2));
+    gradient(&p, Rect::from_min_max(full.min, pos2(full.right(), full.center().y)), Color32::from_black_alpha(200), Color32::from_black_alpha(120));
+    gradient(&p, Rect::from_min_max(pos2(full.left(), full.center().y), full.max), Color32::from_black_alpha(120), Color32::from_black_alpha(230));
+    let a = ease(t, 0.4, 0.7);
+    let rise = 24.0 * k * (1.0 - a);
+    let steps = crate::tr!("tv-ready-steps", name = app.tv.name.as_str());
+    let wrap = (body.width() * 0.7).min(620.0 * k);
+    let mut job = egui::text::LayoutJob::simple(steps, theme::regular(18.0 * k), white(220).gamma_multiply(a), wrap);
+    job.halign = egui::Align::Center;
+    let g = p.layout_job(job);
+    let width = (g.size().x.max(420.0 * k) + 80.0 * k).min(body.width());
+    let button_h = 44.0 * k;
+    let height = 204.0 * k + g.size().y + 22.0 * k + button_h;
+    // Centred, and below the update line when there's one.
+    let top = if update.is_some() { safe.top() + my + 46.0 * k } else { body.top() };
+    let cy = body.center().y.max(top + height / 2.0);
+    let panel = Rect::from_center_size(pos2(body.center().x, cy + rise), vec2(width, height));
+    p.rect_filled(panel, 24.0 * k, Color32::from_rgba_unmultiplied(12, 10, 14, (205.0 * a) as u8));
+    p.rect_stroke(panel, 24.0 * k, egui::Stroke::new(1.0, white((22.0 * a) as u8)), egui::StrokeKind::Inside);
+    let c = pos2(panel.center().x, panel.top() + 64.0 * k);
+    let beat = ((ui.input(|i| i.time) * 1.6).sin() as f32 * 0.5 + 0.5) * 0.08;
+    p.circle_filled(c, 38.0 * k * (1.0 + beat), theme::with_alpha(accent, 0.16 * a));
+    logo(&p, c, 56.0 * k, a);
+    p.text(c + vec2(0.0, 70.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(36.0 * k), Color32::WHITE.gamma_multiply(a));
+    let steps_top = c.y + 100.0 * k;
+    let steps_h = g.size().y;
+    p.galley(pos2(panel.center().x, steps_top), g, Color32::WHITE);
+    // OK on the remote: shown as the button it presses, highlighted as the remote's are.
+    let label = p.layout_no_wrap(crate::tr!("tv-browse").to_owned(), theme::semibold(17.0 * k), theme::on_fill(accent));
+    let button = Rect::from_center_size(pos2(panel.center().x, steps_top + steps_h + 22.0 * k + button_h / 2.0), vec2(label.size().x + 56.0 * k, button_h));
+    p.rect_filled(button, button_h / 2.0, accent.gamma_multiply(a));
+    p.rect_stroke(button.expand(3.0 * k), button_h / 2.0 + 3.0 * k, egui::Stroke::new(2.0 * k, white((200.0 * a) as u8)), egui::StrokeKind::Outside);
+    p.galley(button.center() - label.size() / 2.0, label, theme::on_fill(accent));
+    ctx.request_repaint();
+    // The footer: the remote's keys, and who's connected.
     gradient(&p, Rect::from_min_max(pos2(full.left(), full.bottom() - 150.0 * k), full.max), Color32::TRANSPARENT, Color32::from_black_alpha(215));
-    let peers = app.tv.receiver.as_ref().map_or(0, tv::Receiver::peers);
     let fy = safe.bottom() - my - footer_h / 2.0;
-    let left_text = match (&app.tv.receiver_error, peers) {
+    let phones: Vec<&str> = app.tv.phones.iter().map(|(_, f)| f.name.as_str()).collect();
+    let who = match (&app.tv.receiver_error, phones.as_slice()) {
         (Some(e), _) => crate::tr!("tv-busy", error = e.as_str()),
-        (None, 0) => crate::tr!("tv-waiting").to_owned(),
-        (None, n) => crate::tr!("tv-phones", count = n as i64),
+        (None, []) => crate::tr!("tv-waiting").to_owned(),
+        (None, [one]) if app.playing() => crate::tr!("tv-from-phone", name = *one),
+        (None, [one]) => crate::tr!("tv-phone-connected", name = *one),
+        (None, many) => crate::tr!("tv-phones", count = many.len() as i64),
     };
-    widgets::icon_at(ui, pos2(safe.left() + mx + 10.0 * k, fy), icon::CAST, 20.0 * k, if peers > 0 { accent } else { white(180) });
-    p.text(pos2(safe.left() + mx + 30.0 * k, fy), Align2::LEFT_CENTER, left_text, theme::semibold(16.0 * k), white(225));
-    let ip = app.tv.ip.map(|ip| ip.to_string()).unwrap_or_else(|| "—".into());
-    let id = crate::tr!("tv-address", name = app.tv.name.as_str(), ip = ip.as_str());
-    p.text(pos2(safe.right() - mx, fy - 10.0 * k), Align2::RIGHT_CENTER, id, theme::semibold(16.0 * k), white(225));
-    p.text(pos2(safe.right() - mx, fy + 12.0 * k), Align2::RIGHT_CENTER, crate::tr!("tv-keys"), theme::regular(13.0 * k), white(150));
+    let lit = !phones.is_empty();
+    widgets::icon_at(ui, pos2(safe.left() + mx + 10.0 * k, fy), icon::CAST, 20.0 * k, if lit { accent } else { white(180) });
+    p.text(pos2(safe.left() + mx + 30.0 * k, fy), Align2::LEFT_CENTER, who, theme::semibold(16.0 * k), white(225));
+    p.text(pos2(safe.right() - mx, fy), Align2::RIGHT_CENTER, crate::tr!("tv-keys"), theme::regular(14.0 * k), white(160));
     // A new version, at the top: ▲ on the remote gets it.
     if let Some(line) = update {
         let g = p.layout_no_wrap(line, theme::semibold(14.0 * k), Color32::WHITE);
@@ -777,6 +903,7 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
         p.galley(pos2(pill.left() + 36.0 * k, pill.center().y - g.size().y / 2.0), g, theme::on_fill(accent));
     }
     // A phone or tablet made a TV goes back by touch; a real TV stays one.
+    let mut exited = false;
     if app.tv.is_tv != Some(true) {
         let exit = Rect::from_min_size(pos2(safe.left() + mx, safe.top() + my), vec2(170.0, 40.0));
         let r = widgets::named(ui.interact(exit, ui.scope_id().with("tv-exit"), Sense::click()), crate::tr!("tv-exit"));
@@ -784,7 +911,12 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
         p.text(exit.center(), Align2::CENTER_CENTER, crate::tr!("tv-exit"), theme::semibold(14.0), Color32::WHITE);
         if r.clicked() {
             app.tv.receiver_setting = Some(false);
+            exited = true;
         }
+    }
+    // An app of its own, like any on the TV: in it after a moment, whether a phone comes or not.
+    if (ok || tap || t > SPLASH) && !exited {
+        enter(app, &ctx);
     }
 }
 

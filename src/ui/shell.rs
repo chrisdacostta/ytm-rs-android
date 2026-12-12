@@ -776,6 +776,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
                 Some((playlist_id, t)) => app.add_to_playlist(playlist_id, &[t], crate::ytm::Duplicates::Ask),
                 None => {}
             }
+            super::dpad::reveal(ui, None);
         });
     });
     let mut restart = false;
@@ -1153,15 +1154,24 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
         if app.search_focused && ui.input(|i| link::pasted(&i.events).is_some()) {
             app.search_text.clear();
         }
+        // On a TV the box opens the system's search, with its keyboard for the remote,
+        // rather than taking the focus, which would raise the keyboard on the way past.
+        let tv_search = cfg!(target_os = "android") && super::dpad::on(ui.ctx());
+        let hint = if app.show_podcasts { crate::tr!("nav-search-podcasts") } else { crate::tr!("nav-search-music") };
         let edit = ui.put(
             inner,
             egui::TextEdit::singleline(&mut app.search_text)
-                .hint_text(egui::RichText::new(if app.show_podcasts { crate::tr!("nav-search-podcasts") } else { crate::tr!("nav-search-music") }).color(theme::text_faint()))
+                .hint_text(egui::RichText::new(hint).color(theme::text_faint()))
                 .font(theme::regular(15.0))
                 .frame(egui::Frame::NONE)
                 .align(egui::Align2::LEFT_CENTER)
-                .desired_width(inner.width()),
+                .desired_width(inner.width())
+                .interactive(!tv_search),
         );
+        #[cfg(target_os = "android")]
+        if tv_search && named(ui.interact(inner, ui.scope_id().with("tv-search"), Sense::click()), hint).clicked() {
+            super::mobile::open_search(ui.ctx().clone());
+        }
         app.search_rect = Some(rect);
         if std::mem::take(&mut app.search_refocus) {
             edit.request_focus();
@@ -2699,6 +2709,7 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
         if movable && let Some((gap, track)) = row_drag::receive(ui, drag, list, rows) {
             acts.push(Action::QueueInsert { gap, track });
         }
+        super::dpad::reveal(ui, Some(egui::Align::Center));
     });
     ui.data_mut(|d| d.insert_temp(egui::Id::unique("in-queue"), false));
 }

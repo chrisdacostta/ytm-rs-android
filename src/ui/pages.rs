@@ -64,6 +64,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Social => super::social::page(app, ui),
         }
         ui.add_space(40.0 + insets[1]);
+        super::dpad::reveal(ui, Some(egui::Align::Center));
     });
     app.page_scrolled = out.state.clamped_offset().y;
     selection_bar(app, ui.ctx(), &page, out.inner_rect);
@@ -2239,6 +2240,7 @@ fn settings_body(app: &mut App, ui: &mut Ui, rect: Rect) {
             }
             ui.add_space(32.0);
         });
+        super::dpad::reveal(ui, Some(egui::Align::Center));
         // A search's results follow what's typed.
         if !filtering() {
             // The space the room's own spacing takes counts too: a short page doesn't scroll.

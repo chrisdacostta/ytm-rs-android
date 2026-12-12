@@ -10,8 +10,10 @@
 //! Controlling it: a TCP connection to the TV, carrying one JSON object a line both ways:
 //! [`Cmd`]s to the TV, and the TV's [`State`] back whenever it changes.
 //!
-//! No account, no server: it works on a home network only, and anyone on that network can
-//! play on the TV, as with a Cast or AirPlay speaker.
+//! No server: it works on a home network only, and anyone on that network can play on the
+//! TV, as with a Cast or AirPlay speaker. A phone can also sign the TV in to its YouTube
+//! account ([`Cmd::Account`]): a sign-in made on the phone for the TV alone, sent over the
+//! same connection, so a guest's phone plays from the guest's account.
 
 use std::io::{BufRead, BufReader, ErrorKind, Read as _, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
@@ -43,6 +45,10 @@ pub type Wake = Arc<dyn Fn() + Send + Sync>;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Cmd {
+    /// Who's connecting, sent first: `id` is the same for a phone every time.
+    Hello { name: String, id: String },
+    /// Sign the TV in with this phone's account: the cookies of a sign-in made for it.
+    Account { cookie: String },
     /// These songs, from `index`, `at` seconds in.
     Play {
         tracks: Vec<Track>,
@@ -92,6 +98,9 @@ pub struct State {
     pub queue: Vec<Song>,
     /// The song playing, in `queue`.
     pub index: Option<usize>,
+    /// The phone whose account the TV is signed in with: its [`Cmd::Hello`] id.
+    #[serde(default)]
+    pub account: Option<String>,
 }
 
 impl State {
@@ -159,9 +168,16 @@ pub fn parse_addr(text: &str) -> Option<SocketAddr> {
 
 // ---------------------------------------------------------------------------- TV side
 
+/// What the TV hears from its phones, each told apart by a number of its own.
+#[derive(Debug, PartialEq)]
+pub enum Event {
+    Cmd(u64, Box<Cmd>),
+    Left(u64),
+}
+
 /// The TV's end: answers phones looking for it and takes their commands.
 pub struct Receiver {
-    cmds: Inbox<Cmd>,
+    cmds: Inbox<Event>,
     clients: Arc<Mutex<Vec<TcpStream>>>,
     /// The last state told, as its line, for phones that connect later.
     last: Arc<Mutex<Vec<u8>>>,
@@ -194,11 +210,12 @@ impl Receiver {
         Ok(me)
     }
 
-    pub fn drain(&self) -> Vec<Cmd> {
+    pub fn drain(&self) -> Vec<Event> {
         self.cmds.try_iter().collect()
     }
 
     /// How many phones are connected.
+    #[cfg(test)]
     pub fn peers(&self) -> usize {
         self.peers.load(Ordering::Relaxed)
     }
@@ -262,13 +279,14 @@ fn answer(name: String, port: u16, stop: &AtomicBool) {
 
 fn accept(
     listener: TcpListener,
-    cmds: Sender<Cmd>,
+    cmds: Sender<Event>,
     wake: Wake,
     clients: Arc<Mutex<Vec<TcpStream>>>,
     last: Arc<Mutex<Vec<u8>>>,
     peers: Arc<AtomicUsize>,
     stop: &Arc<AtomicBool>,
 ) {
+    let mut next = 0u64;
     while !stop.load(Ordering::Relaxed) {
         let (stream, from) = match listener.accept() {
             Ok(s) => s,
@@ -295,16 +313,19 @@ fn accept(
         clients.lock().unwrap().push(writer);
         peers.fetch_add(1, Ordering::Relaxed);
         wake();
+        next += 1;
+        let peer = next;
         let (cmds, wake, left, stop) = (cmds.clone(), wake.clone(), peers.clone(), stop.clone());
         let spawned = std::thread::Builder::new().name("tv-phone".into()).spawn(move || {
             read_lines(stream, &stop, |text| match serde_json::from_str::<Cmd>(text) {
                 Ok(cmd) => {
-                    let _ = cmds.send(cmd);
+                    let _ = cmds.send(Event::Cmd(peer, Box::new(cmd)));
                     wake();
                 }
                 Err(e) => log::debug!("tv: a command not understood: {e}"),
             });
             left.fetch_sub(1, Ordering::Relaxed);
+            let _ = cmds.send(Event::Left(peer));
             log::info!("tv: phone {from} left");
             wake();
         });
@@ -426,11 +447,12 @@ pub struct Link {
 }
 
 impl Link {
-    pub fn connect(name: String, addr: SocketAddr, wake: Wake) -> Self {
+    /// Connect to the TV at `addr`, saying `hello` ([`Cmd::Hello`]) first.
+    pub fn connect(name: String, addr: SocketAddr, hello: Cmd, wake: Wake) -> Self {
         let me = Self {
             name,
             writer: Arc::default(),
-            pending: Arc::default(),
+            pending: Arc::new(Mutex::new(vec![hello])),
             status: Arc::new(Mutex::new(Status::Connecting)),
             state: Arc::default(),
             stop: Arc::default(),
@@ -556,24 +578,41 @@ mod tests {
         assert_eq!(s.position_after(Duration::from_secs(5)), 10.0);
     }
 
-    /// A phone connects to a TV over loopback, sends a command, and hears the state.
+    /// A phone connects to a TV over loopback, says who it is, sends a command, hears the
+    /// state, and leaves.
     #[test]
     fn a_phone_drives_a_tv() {
         let tv = Receiver::start("Test TV".into(), Arc::new(|| {})).expect("control port free");
         tv.publish(&State { name: "Test TV".into(), title: "Song".into(), ..Default::default() });
-        let phone = Link::connect("Test TV".into(), SocketAddr::from(([127, 0, 0, 1], CONTROL_PORT)), Arc::new(|| {}));
+        let hello = Cmd::Hello { name: "Phone".into(), id: "p1".into() };
+        let phone = Link::connect("Test TV".into(), SocketAddr::from(([127, 0, 0, 1], CONTROL_PORT)), hello.clone(), Arc::new(|| {}));
         phone.send(Cmd::Toggle);
         let wait = Instant::now();
         let mut got = Vec::new();
-        while got.is_empty() && wait.elapsed() < Duration::from_secs(5) {
-            got = tv.drain();
+        while got.len() < 2 && wait.elapsed() < Duration::from_secs(5) {
+            got.extend(tv.drain());
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert_eq!(got, vec![Cmd::Toggle]);
+        let Some(Event::Cmd(peer, _)) = got.first() else { panic!("nothing heard: {got:?}") };
+        let peer = *peer;
+        assert_eq!(got, vec![Event::Cmd(peer, Box::new(hello)), Event::Cmd(peer, Box::new(Cmd::Toggle))]);
         while phone.state().is_none() && wait.elapsed() < Duration::from_secs(5) {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(phone.state().map(|(s, _)| s.title), Some("Song".into()));
         assert_eq!(tv.peers(), 1);
+        drop(phone);
+        let mut left = Vec::new();
+        while left.is_empty() && wait.elapsed() < Duration::from_secs(5) {
+            left = tv.drain();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(left, vec![Event::Left(peer)]);
+    }
+
+    #[test]
+    fn an_older_state_without_an_account_still_reads() {
+        let s: State = serde_json::from_str(r#"{"name":"TV","title":"","artist":"","cover":null,"playing":false,"buffering":false,"position":0,"duration":0,"volume":1,"queue":[],"index":null}"#).unwrap();
+        assert_eq!(s.account, None);
     }
 }

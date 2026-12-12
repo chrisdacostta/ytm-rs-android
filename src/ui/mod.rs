@@ -52,6 +52,7 @@ mod brand;
 mod welcome;
 #[cfg(target_os = "android")]
 mod update_sheet;
+mod dpad;
 mod tv;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
@@ -1144,7 +1145,7 @@ impl App {
             // settings are saved); without an account, it's offered to them once too.
             welcomed: get("welcomed").is_some_and(|v| v == "1") || (get("high_quality").is_some() && logged_in),
             welcomed_now: false,
-            tv: tv::Tv::new(get("tv_mode").map(|v| v == "1")),
+            tv: tv::Tv::new(get("tv_mode").map(|v| v == "1"), get("tv_id"), get("tv_account")),
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
             social,
             social_view: Default::default(),
@@ -2238,14 +2239,16 @@ impl eframe::App for App {
         }
         let accent = self.accent_color();
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
-        // A TV shows what it plays, and nothing else: phones pick the music.
-        if self.tv.receiving() {
+        // A TV opens on its wall of covers, for phones to find; OK goes into the app.
+        if self.tv.receiving() && !self.tv.browsing {
             tv::screen(self, ui);
             dev_screenshot(&ctx, now);
             return;
         }
         #[cfg(target_os = "android")]
-        welcome::overlays(self, &ctx);
+        if !self.tv.receiving() {
+            welcome::overlays(self, &ctx);
+        }
         #[cfg(target_os = "android")]
         update_sheet::sheet(self, &ctx);
         #[cfg(target_os = "android")]
@@ -2580,6 +2583,7 @@ impl eframe::App for App {
         shell::suggestions(self, &ctx);
         recognize::inline(self, &ctx);
         shell::toast(self, &ctx, now);
+        dpad::ring(&ctx, accent);
 
         // Full screen may have come or gone this frame, and the buttons go with it.
         titlebar::set_fullscreen(&ctx, self.fullscreen);
@@ -2602,6 +2606,7 @@ impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.zoom = ctx.zoom_factor();
         dev::dev_script(ctx, raw);
+        dpad::input(ctx, raw);
         #[cfg(target_os = "android")]
         {
             crate::android::apply_safe_area(ctx, raw);
@@ -2691,6 +2696,8 @@ impl eframe::App for App {
         if let Some(on) = self.tv.receiver_setting {
             storage.set_string("tv_mode", b(on));
         }
+        storage.set_string("tv_id", self.tv.my_id.clone());
+        storage.set_string("tv_account", self.tv.owner.clone().unwrap_or_default());
         storage.set_string("seen_version_code", self.seen_version.map(|v| v.to_string()).unwrap_or_default());
         storage.set_string("backup_stream", b(self.backup_stream));
         storage.set_string("local_network", b(self.local_network));
