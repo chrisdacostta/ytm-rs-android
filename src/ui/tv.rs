@@ -51,6 +51,10 @@ pub(super) struct Tv {
     typed: String,
     /// On the TV: in the app, past the wall of covers.
     pub(super) browsing: bool,
+    /// On the TV: "Who's listening?" is up (`profiles`).
+    pub(super) picking: bool,
+    /// On the TV: picking a profile removes it.
+    pub(super) removing: bool,
     /// On the TV: the phones that said who they are, by connection.
     phones: Vec<(u64, Phone)>,
     /// On the TV: the phone whose account it's signed in with.
@@ -92,6 +96,11 @@ impl Tv {
 
     pub(super) fn open_sheet(&mut self) {
         self.sheet = true;
+    }
+
+    /// A Google sign-in for the TV is open.
+    pub(super) fn signing_in(&self) -> bool {
+        self.signing_in.load(Ordering::Relaxed)
     }
 
     /// Put the sheet away. Whether it was up.
@@ -157,7 +166,7 @@ pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
             app.tv.phones.clear();
         }
     }
-    let remote = app.tv.remote() && app.tv.browsing;
+    let remote = app.tv.remote() && (app.tv.browsing || app.tv.picking);
     dpad::set_on(ctx, remote);
     if remote {
         tv_zoom(ctx);
@@ -180,6 +189,8 @@ pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
     }
     let done = app.tv.for_tv.lock().unwrap().take();
     match done {
+        // On the TV: a new profile.
+        Some(Ok(cookie)) if app.tv.receiving() => super::profiles::signed_in(app, ctx, cookie),
         Some(Ok(cookie)) => {
             if send(app, Cmd::Account { cookie }) {
                 app.toast(crate::tr!("tv-account-sent"));
@@ -237,18 +248,21 @@ fn tv_zoom(ctx: &egui::Context) {
 /// The accounts phones signed this TV in with, by phone: kept with the passwords, for
 /// when each phone is back.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct Saved {
-    name: String,
-    cookie: String,
+pub(super) struct Saved {
+    pub(super) name: String,
+    pub(super) cookie: String,
+    /// The account's picture, once seen.
+    #[serde(default)]
+    pub(super) photo: Option<String>,
 }
 
 const ACCOUNTS: &str = "tv accounts";
 
-fn load_accounts(dir: &std::path::Path) -> HashMap<String, Saved> {
+pub(super) fn load_accounts(dir: &std::path::Path) -> HashMap<String, Saved> {
     crate::vault::get(ACCOUNTS, dir).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-fn save_accounts(dir: &std::path::Path, accounts: &HashMap<String, Saved>) {
+pub(super) fn save_accounts(dir: &std::path::Path, accounts: &HashMap<String, Saved>) {
     if let Err(e) = crate::vault::set(ACCOUNTS, dir, &serde_json::to_vec(accounts).unwrap_or_default()) {
         log::warn!("tv accounts: {e:#}");
     }
@@ -256,21 +270,31 @@ fn save_accounts(dir: &std::path::Path, accounts: &HashMap<String, Saved>) {
 
 /// Sign the TV in with phone `id`'s account: `cookie`, or the one kept for it. The account
 /// signed in now keeps its newest cookies, for when its own phone is back.
-fn use_account(app: &mut App, id: &str, name: &str, cookie: Option<String>) {
+pub(super) fn use_account(app: &mut App, id: &str, name: &str, cookie: Option<String>) {
+    keep_current(app);
     let dir = app.backend.data_dir().to_owned();
     let mut saved = load_accounts(&dir);
     let Some(cookie) = cookie.or_else(|| saved.get(id).map(|s| s.cookie.clone())) else { return };
-    if let (Some(owner), Some(now)) = (app.tv.owner.clone(), app.backend.api().account())
-        && owner != id
-        && let Some(s) = saved.get_mut(&owner)
-    {
-        s.cookie.clone_from(&now.cookie);
-    }
-    saved.insert(id.to_owned(), Saved { name: name.to_owned(), cookie: cookie.clone() });
+    let photo = saved.get(id).and_then(|s| s.photo.clone());
+    saved.insert(id.to_owned(), Saved { name: name.to_owned(), cookie: cookie.clone(), photo });
     save_accounts(&dir, &saved);
     app.tv.owner = Some(id.to_owned());
     app.backend.request(Req::SetCookie(cookie));
     app.toast(crate::tr!("tv-using-account", name = name));
+}
+
+/// The account signed in now keeps its newest cookies, for when it's picked again.
+pub(super) fn keep_current(app: &App) {
+    let Some(owner) = app.tv.owner.clone() else { return };
+    let Some(now) = app.backend.api().account() else { return };
+    let dir = app.backend.data_dir().to_owned();
+    let mut saved = load_accounts(&dir);
+    if let Some(s) = saved.get_mut(&owner)
+        && s.cookie != now.cookie
+    {
+        s.cookie.clone_from(&now.cookie);
+        save_accounts(&dir, &saved);
+    }
 }
 
 /// A phone's command, on the TV.
@@ -385,6 +409,11 @@ fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
 
 /// Sign in to Google on this phone, for the TV: a sign-in of its own, which the phone
 /// hands over and keeps no copy of, so the TV and the phone never share one session.
+/// On the TV: a Google sign-in, for a new profile.
+pub(super) fn sign_in_here(app: &App, ctx: &egui::Context) {
+    sign_in_for_tv(app, ctx);
+}
+
 fn sign_in_for_tv(app: &App, ctx: &egui::Context) {
     if app.tv.signing_in.swap(true, Ordering::Relaxed) {
         return;
@@ -811,6 +840,7 @@ fn start_update(ctx: &egui::Context) {
 /// Into the whole app, from the wall of covers.
 pub(super) fn enter(app: &mut App, ctx: &egui::Context) {
     app.tv.browsing = true;
+    app.tv.picking = false;
     dpad::start(ctx, ctx.content_rect().center());
 }
 
@@ -818,6 +848,9 @@ pub(super) fn enter(app: &mut App, ctx: &egui::Context) {
 /// the app (at once with OK). Sized for a room, not a desk: everything scales with the screen, at
 /// the sizes TV apps use.
 pub(super) fn screen(app: &mut App, ui: &mut Ui) {
+    if app.tv.picking {
+        return super::profiles::picker(app, ui);
+    }
     let ctx = ui.ctx().clone();
     // The remote: OK goes in, up updates. A phone made a TV goes in by a tap.
     let (ok, up) = ctx.input(|i| (i.key_pressed(Key::Enter) || i.key_pressed(Key::Space), i.key_pressed(Key::ArrowUp)));
@@ -915,8 +948,13 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
         }
     }
     // An app of its own, like any on the TV: in it after a moment, whether a phone comes or not.
+    // With profiles, who's listening first.
     if (ok || tap || t > SPLASH) && !exited {
-        enter(app, &ctx);
+        if super::profiles::any(app) {
+            super::profiles::open(app, &ctx);
+        } else {
+            enter(app, &ctx);
+        }
     }
 }
 

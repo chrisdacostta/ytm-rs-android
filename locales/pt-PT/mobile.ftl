@@ -197,3 +197,16 @@ tv-account-sent = A iniciar sessão na TV com a sua conta…
 ## "Play X" from a voice assistant.
 voice-playing = A tocar { $name }
 voice-nothing = Nada encontrado para “{ $query }”
+
+## TV profiles: "Who's listening?"
+tv-profiles-title = Quem está a ouvir?
+tv-profiles-remove = Escolha um perfil para remover
+tv-profiles-manage = Gerir perfis
+tv-profiles-done = Concluído
+tv-profile-guest = Convidado
+tv-profile-add = Adicionar perfil
+tv-profile-new = Novo perfil
+tv-profile-switch = Mudar de perfil
+tv-profile-removed = { $name } removido
+tv-profile-signing-in = A iniciar sessão…
+tv-profile-hint = Adicione um perfil iniciando sessão aqui, ou pelo telemóvel: Reproduzir na TV › Usar a minha conta na TV

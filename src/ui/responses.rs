@@ -771,6 +771,9 @@ impl App {
             Resp::Account { name, photo } => {
                 self.account_name = name.or(self.account_name.take());
                 self.account_avatar = photo.or(self.account_avatar.take());
+                if self.tv.receiving() {
+                    super::profiles::account_seen(self);
+                }
             }
             Resp::Channels(c) => self.channels = Some(c),
             Resp::SwitchedChannel { page_id, epoch, error } => {
