@@ -159,6 +159,11 @@ pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
         open_search(ui.ctx().clone());
     }
 
+    // Play on a TV on the same Wi-Fi.
+    if button(ui, slot(3.0), icon::CAST, crate::tr!("tv-play-on-tv"), false) {
+        app.tv.open_sheet();
+    }
+
     let releases = slot(2.0);
     let center = releases.center();
     let stroke = Stroke::new(1.7, theme::text());
@@ -271,6 +276,8 @@ pub(super) fn player(app: &mut App, ui: &mut Ui) {
 pub(super) fn system_back(app: &mut App, ctx: &egui::Context) {
     if egui::Popup::is_any_open(ctx) {
         egui::Popup::close_all(ctx);
+    } else if app.tv.close_sheet() {
+        // The TV sheet goes first.
     } else if app.notes_dialog.take().is_some() || app.dialog.take().is_some() {
         // Dismiss the top dialog before navigating the underlying page.
     } else if app.fullscreen {

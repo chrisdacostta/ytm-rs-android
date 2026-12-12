@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Also for TVs (Fire TV, Android TV), which have no touchscreen. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
     <queries>
         <package android:name="com.discord" />
         <intent>
@@ -16,7 +21,7 @@
     </queries>
     <application android:label="ytm-rs" android:icon="@drawable/app_icon" android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"
-        android:theme="@style/Theme.Ytm" android:extractNativeLibs="true" android:usesCleartextTraffic="false">
+        android:banner="@drawable/tv_banner" android:theme="@style/Theme.Ytm" android:extractNativeLibs="true" android:usesCleartextTraffic="false">
         <receiver android:name="org.ytmrs.android.UpdateInstaller" android:exported="false" />
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <service android:name="org.ytmrs.android.PlaybackService" android:exported="true"
@@ -41,6 +46,15 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- The TV launcher's row of apps. Its own alias, so a launcher icon picked on a phone
+             never takes the app off the TV's. -->
+        <activity-alias android:name="org.ytmrs.android.Tv" android:targetActivity="org.ytmrs.android.PlayerActivity"
+            android:enabled="true" android:exported="true" android:banner="@drawable/tv_banner">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name="org.ytmrs.android.Icon_official" android:targetActivity="org.ytmrs.android.PlayerActivity"

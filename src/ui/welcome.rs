@@ -3,6 +3,7 @@
 
 use egui::{Align2, Color32, Rect, Sense, Ui, pos2, vec2};
 
+use super::brand::{covers, ease, gradient, logo, since, tile_colour};
 use super::{App, widgets};
 use crate::theme;
 
@@ -41,88 +42,6 @@ fn cover(ctx: &egui::Context, id: &str, fill: Color32, body: impl FnOnce(&mut Ui
         ui.painter().rect_filled(screen, 0.0, fill);
         body(ui, safe);
     });
-}
-
-/// Seconds since `id` was first drawn, for an entrance; it keeps redrawing until `until`.
-pub(super) fn since(ctx: &egui::Context, id: &str, until: f64) -> f64 {
-    let key = egui::Id::unique(("since", id));
-    let now = ctx.input(|i| i.time);
-    let t0 = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || now));
-    let t = now - t0;
-    if t < until {
-        ctx.request_repaint();
-    }
-    t
-}
-
-/// 0 before `start`, then easing out to 1 over `len` seconds.
-pub(super) fn ease(t: f64, start: f64, len: f64) -> f32 {
-    let x = ((t - start) / len).clamp(0.0, 1.0) as f32;
-    1.0 - (1.0 - x).powi(3)
-}
-
-/// The app's logo (the classic one, as on the launcher), drawn as shapes so it's sharp
-/// at any size: `width` is the red shape's width, centred on `c`.
-pub(super) fn logo(painter: &egui::Painter, c: egui::Pos2, width: f32, alpha: f32) {
-    let k = width / 240.0;
-    let at = |x: f32, y: f32| c + vec2((x - 128.0) * k, (y - 128.0) * k);
-    let red = Color32::from_rgb(0xFF, 0x00, 0x00).gamma_multiply(alpha);
-    let white = Color32::WHITE.gamma_multiply(alpha);
-    painter.rect_filled(Rect::from_min_max(at(8.0, 43.0), at(248.0, 213.0)), 41.0 * k, red);
-    for x in [94.5, 161.5] {
-        painter.circle_filled(at(x, 97.5), 15.0 * k, white);
-    }
-    // The smile: an arc of the circle through its ends and its lowest point.
-    let (centre, r) = ((128.0, 121.55), 48.95);
-    let (a0, a1) = ((143.0_f32 - 121.55).atan2(172.0 - 128.0), (143.0_f32 - 121.55).atan2(84.0 - 128.0));
-    let pts: Vec<_> = (0..=32).map(|i| {
-        let a = a0 + (a1 - a0) * i as f32 / 32.0;
-        at(centre.0 + r * a.cos(), centre.1 + r * a.sin())
-    }).collect();
-    let (first, last) = (pts[0], pts[pts.len() - 1]);
-    painter.add(egui::Shape::line(pts, egui::Stroke::new(17.0 * k, white)));
-    painter.circle_filled(first, 8.5 * k, white);
-    painter.circle_filled(last, 8.5 * k, white);
-}
-
-/// Album and song covers from Home, for the welcome's wall: what the app already loads
-/// (for a first start, Home's guest picks), never pictures shipped with it.
-fn covers(app: &App) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for shelf in app.home.iter().flat_map(|h| h.shelves.iter()) {
-        match &shelf.kind {
-            crate::model::ShelfKind::Cards(cards) => {
-                out.extend(cards.iter().filter(|c| !c.round).filter_map(|c| crate::model::pick(&c.thumbs, 300)).map(str::to_owned));
-            }
-            crate::model::ShelfKind::Songs { tracks, .. } => {
-                out.extend(tracks.iter().filter_map(|t| crate::model::pick(&t.thumbs, 300)).map(str::to_owned));
-            }
-        }
-    }
-    let mut seen = std::collections::HashSet::new();
-    out.retain(|u| seen.insert(u.clone()));
-    out.truncate(36);
-    out
-}
-
-/// A colour for a tile still without a cover: deep reds, purples and blues, so the wall
-/// is never empty while covers load.
-fn tile_colour(i: usize) -> Color32 {
-    const COLOURS: [(u8, u8, u8); 6] = [(0x8E, 0x1B, 0x2A), (0x4B, 0x23, 0x7A), (0x1E, 0x3A, 0x6E), (0x7A, 0x2E, 0x5C), (0x2C, 0x55, 0x6B), (0x6B, 0x1F, 0x1F)];
-    let (r, g, b) = COLOURS[i % COLOURS.len()];
-    Color32::from_rgb(r, g, b)
-}
-
-/// A vertical gradient over `rect`, from `top` to `bottom`.
-fn gradient(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Color32) {
-    let mut mesh = egui::Mesh::default();
-    mesh.colored_vertex(rect.left_top(), top);
-    mesh.colored_vertex(rect.right_top(), top);
-    mesh.colored_vertex(rect.left_bottom(), bottom);
-    mesh.colored_vertex(rect.right_bottom(), bottom);
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(1, 3, 2);
-    painter.add(egui::Shape::mesh(mesh));
 }
 
 /// The wall behind the welcome: columns of tall, oval-ended covers drifting up and down
@@ -165,7 +84,7 @@ fn wall(ui: &Ui, screen: Rect, urls: &[String], appear: f32) {
 fn welcome(app: &mut App, ctx: &egui::Context) {
     let mut choice = None;
     let t = since(ctx, "welcome", 1.6);
-    let urls = covers(app);
+    let urls = covers(app, 36);
     cover(ctx, "welcome", theme::bg(), |ui, safe| {
         let screen = ui.ctx().viewport_rect();
         // It moves for as long as the screen is up.

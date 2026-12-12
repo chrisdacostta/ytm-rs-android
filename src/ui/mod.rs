@@ -47,10 +47,12 @@ mod social;
 mod headphones;
 #[cfg(target_os = "android")]
 mod home_panel;
+mod brand;
 #[cfg(target_os = "android")]
 mod welcome;
 #[cfg(target_os = "android")]
 mod update_sheet;
+mod tv;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]
@@ -509,6 +511,8 @@ pub struct App {
     welcomed: bool,
     /// Answered in this run: a fresh install has nothing new to show.
     welcomed_now: bool,
+    /// Play on a TV: this device as one, or a phone connected to one.
+    tv: tv::Tv,
     /// The versionCode whose "what's new" was seen.
     seen_version: Option<u64>,
     /// Friends: profile, feed and inbox (beta), its page's state, and what is being sent.
@@ -1140,6 +1144,7 @@ impl App {
             // settings are saved); without an account, it's offered to them once too.
             welcomed: get("welcomed").is_some_and(|v| v == "1") || (get("high_quality").is_some() && logged_in),
             welcomed_now: false,
+            tv: tv::Tv::new(get("tv_mode").map(|v| v == "1")),
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
             social,
             social_view: Default::default(),
@@ -1991,9 +1996,10 @@ impl eframe::App for App {
         hotkeys::poll(self, ctx, frame);
         // System media controls and taskbar buttons follow the player however it changed.
         let playing = self.playing() || self.buffering;
+        let on_tv = self.tv_linked();
         if let Some(m) = &mut self.media {
             // Play and pause from the OS skip the frame while they'd do what `toggle` does.
-            m.set_direct(self.queue.index.is_some() && self.resume_at.is_none() && !self.jam.guest());
+            m.set_direct(self.queue.index.is_some() && self.resume_at.is_none() && !self.jam.guest() && !on_tv);
             // Not for a song shown without loading, while the last one may still be stopping.
             if self.resume_at.is_none() {
                 m.sync_length(self.audio.status.stream_duration(self.generation));
@@ -2036,6 +2042,7 @@ impl eframe::App for App {
         for a in std::mem::take(&mut self.actions) {
             self.apply(a);
         }
+        tv::tick(self, ctx);
         #[cfg(target_os = "android")]
         mobile::close_menus_on_tap_outside(ctx);
         #[cfg(target_os = "android")]
@@ -2231,10 +2238,18 @@ impl eframe::App for App {
         }
         let accent = self.accent_color();
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
+        // A TV shows what it plays, and nothing else: phones pick the music.
+        if self.tv.receiving() {
+            tv::screen(self, ui);
+            dev_screenshot(&ctx, now);
+            return;
+        }
         #[cfg(target_os = "android")]
         welcome::overlays(self, &ctx);
         #[cfg(target_os = "android")]
         update_sheet::sheet(self, &ctx);
+        #[cfg(target_os = "android")]
+        tv::sheet(self, &ctx);
         social::send_sheet(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());
@@ -2357,7 +2372,7 @@ impl eframe::App for App {
                 f
             };
             egui::Panel::bottom("player").resizable(false)
-                .exact_size(if phone && self.current().is_none() { 0.0 } else { self.bar_height() })
+                .exact_size(if phone && self.current().is_none() && !self.tv_linked() { 0.0 } else { self.bar_height() })
                 // Over now playing its fill goes on the bar's own layer, with the rest of it.
                 .frame(if over_np.is_some() && !floating { egui::Frame::new() } else { frame })
                 .show_separator_line(false)
@@ -2372,7 +2387,9 @@ impl eframe::App for App {
                     }
                     #[cfg(target_os = "android")]
                     if phone {
-                        mobile::player(self, ui);
+                        if !tv::phone_bar(self, ui) {
+                            mobile::player(self, ui);
+                        }
                         return;
                     }
                     match over_np {
@@ -2671,6 +2688,9 @@ impl eframe::App for App {
         storage.set_string("headphone_profiles_on", b(self.headphones.on));
         storage.set_string("headphone_profiles", self.headphones.profiles_json());
         storage.set_string("welcomed", b(self.welcomed));
+        if let Some(on) = self.tv.receiver_setting {
+            storage.set_string("tv_mode", b(on));
+        }
         storage.set_string("seen_version_code", self.seen_version.map(|v| v.to_string()).unwrap_or_default());
         storage.set_string("backup_stream", b(self.backup_stream));
         storage.set_string("local_network", b(self.local_network));

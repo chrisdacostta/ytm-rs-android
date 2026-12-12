@@ -256,6 +256,10 @@ impl App {
 
     /// The queue was replaced (`played`): its song starts.
     fn start_queue(&mut self, played: bool, start: Start) {
+        self.start_queue_at(played, Duration::ZERO, start);
+    }
+
+    fn start_queue_at(&mut self, played: bool, at: Duration, start: Start) {
         if !played {
             return;
         }
@@ -263,7 +267,18 @@ impl App {
         self.drop_pending_play();
         self.picked = true;
         self.recoveries = 0;
-        self.start_current(Duration::ZERO, true, start);
+        self.start_current(at, true, start);
+    }
+
+    /// These songs from `start`, `at` into it: a queue handed over from another device.
+    pub(super) fn play_list_at(&mut self, tracks: Vec<Track>, start: usize, at: Duration) {
+        let played = self.queue.replace_keeping_shuffle(tracks, start, None);
+        self.start_queue_at(played, at, Start::Usual);
+    }
+
+    /// A phone playing on a TV: the player bar is the TV's.
+    pub(super) fn tv_linked(&self) -> bool {
+        self.tv.linked()
     }
 
     /// Whatever was about to play doesn't: something else does.
@@ -970,6 +985,10 @@ impl App {
     }
 
     pub(super) fn next(&mut self) {
+        #[cfg(target_os = "android")]
+        if super::tv::send(self, crate::tv::Cmd::Skip) {
+            return;
+        }
         if self.jam.guest() {
             return jam::request(self, crate::jam::Cmd::Skip);
         }
@@ -1010,6 +1029,10 @@ impl App {
     }
 
     pub(super) fn prev(&mut self) {
+        #[cfg(target_os = "android")]
+        if super::tv::send(self, crate::tv::Cmd::Prev) {
+            return;
+        }
         if self.jam.guest() {
             return jam::request(self, crate::jam::Cmd::Prev);
         }
@@ -1023,6 +1046,10 @@ impl App {
     }
 
     pub(super) fn seek_to(&mut self, at: Duration) {
+        #[cfg(target_os = "android")]
+        if super::tv::send(self, crate::tv::Cmd::Seek { at: at.as_secs_f32() }) {
+            return;
+        }
         self.seek_wheel_seeked(at.as_secs_f32());
         if self.resume_at.is_some() {
             // Restored but not loaded yet (nothing for the player to seek): move the start point instead.
@@ -1034,6 +1061,10 @@ impl App {
     }
 
     pub(super) fn toggle(&mut self) {
+        #[cfg(target_os = "android")]
+        if super::tv::send(self, crate::tv::Cmd::Toggle) {
+            return;
+        }
         self.offline_play_pending = None;
         if self.queue.index.is_none() {
             return;

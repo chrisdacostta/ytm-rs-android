@@ -80,6 +80,9 @@ impl App {
         } else {
             a
         };
+        // Connected to a TV, what's played plays there.
+        #[cfg(target_os = "android")]
+        let Some(a) = super::tv::phone_action(self, a) else { return };
         match a {
             // Clicking the song that's already playing pauses/resumes it, not restart it.
             Action::Play(tracks, i) | Action::PlayFound(tracks, i) if tracks.get(i).is_some_and(|t| self.playing_song().is(&t.id)) && self.resume_at.is_none() => {
