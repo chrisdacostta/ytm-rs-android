@@ -2073,10 +2073,14 @@ pub fn h_scroll<R>(ui: &mut Ui, id: &str, nudge: i32, count: usize, item_width: 
             stop_glide(ui.ctx());
         }
     }
-    let out = area.show(ui, |ui| ui.horizontal_top(|ui| {
-        ui.set_min_width(content_width);
-        add(ui)
-    }).inner);
+    let out = area.show(ui, |ui| {
+        let inner = ui.horizontal_top(|ui| {
+            ui.set_min_width(content_width);
+            add(ui)
+        }).inner;
+        super::dpad::reveal(ui, None);
+        inner
+    });
     ui.ctx().data_mut(|d| {
         d.insert_temp(viewport_id, out.inner_rect.width());
         // Not `inner_rect`'s height: that's all the room left below, over the next shelves.
