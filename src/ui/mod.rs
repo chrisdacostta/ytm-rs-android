@@ -49,6 +49,8 @@ mod headphones;
 mod home_panel;
 #[cfg(target_os = "android")]
 mod welcome;
+#[cfg(target_os = "android")]
+mod update_sheet;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]
@@ -1134,8 +1136,9 @@ impl App {
             stats,
             stats_period: Default::default(),
             headphones: headphones::Headphones::load(get("headphone_profiles_on"), get("headphone_profiles")),
-            // Anyone who ran the app before this screen existed has its settings saved.
-            welcomed: get("welcomed").is_some_and(|v| v == "1") || get("high_quality").is_some(),
+            // Anyone signed in who ran the app before this screen existed skips it (their
+            // settings are saved); without an account, it's offered to them once too.
+            welcomed: get("welcomed").is_some_and(|v| v == "1") || (get("high_quality").is_some() && logged_in),
             welcomed_now: false,
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
             social,
@@ -2230,6 +2233,8 @@ impl eframe::App for App {
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
         #[cfg(target_os = "android")]
         welcome::overlays(self, &ctx);
+        #[cfg(target_os = "android")]
+        update_sheet::sheet(self, &ctx);
         social::send_sheet(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());

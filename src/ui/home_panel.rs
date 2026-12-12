@@ -40,10 +40,15 @@ fn update_banner(ui: &mut Ui, accent: Color32) {
         Status::Installing(a, _) => (a, crate::tr!("update-ready").to_owned(), crate::tr!("update-install-tap").to_owned(), Some(1.0)),
         Status::Failed(a, _) => (a, crate::tr!("update-failed").to_owned(), crate::tr!("update-retry").to_owned(), None),
     };
+    // The sheet says all this while it's up; the banner is for after it's put away.
+    if !super::update_sheet::hidden(ui.ctx()) {
+        return;
+    }
     let later = egui::Id::unique(("update-later", found.version.as_str()));
     if progress.is_none() && ui.ctx().data(|d| d.get_temp::<bool>(later)).unwrap_or(false) {
         return;
     }
+    let progress = progress.map(|p| ui.ctx().animate_value_with_time(egui::Id::unique("update-progress"), p, 0.45));
     ui.add_space(4.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 68.0), Sense::click());
     let response = widgets::named(response, &title);
@@ -74,9 +79,12 @@ fn update_banner(ui: &mut Ui, accent: Color32) {
     }
     if later_hit.is_some_and(|r| r.clicked()) {
         ui.ctx().data_mut(|d| d.insert_temp(later, true));
-    } else if response.clicked() && !matches!(update::status(), Status::Downloading(..)) {
-        let ctx = ui.ctx().clone();
-        update::start(move || ctx.request_repaint());
+    } else if response.clicked() {
+        super::update_sheet::show(ui.ctx());
+        if !matches!(update::status(), Status::Downloading(..) | Status::Installing(..)) {
+            let ctx = ui.ctx().clone();
+            update::start(move || ctx.request_repaint());
+        }
     }
     ui.add_space(GAP);
 }
