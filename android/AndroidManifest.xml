@@ -18,6 +18,10 @@
         <intent>
             <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
         </intent>
+        <!-- The search's microphone: shown where a speech recognizer is installed. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
     <application android:label="ytm-rs" android:icon="@drawable/app_icon" android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"
@@ -39,6 +43,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ytm-rs" android:host="jam" />
+            </intent-filter>
+            <!-- "Play X on ytm-rs" from a voice assistant. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         <activity-alias android:name="org.ytmrs.android.Icon_classic" android:targetActivity="org.ytmrs.android.PlayerActivity"

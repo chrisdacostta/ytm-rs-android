@@ -809,7 +809,7 @@ fn start_update(ctx: &egui::Context) {
 }
 
 /// Into the whole app, from the wall of covers.
-fn enter(app: &mut App, ctx: &egui::Context) {
+pub(super) fn enter(app: &mut App, ctx: &egui::Context) {
     app.tv.browsing = true;
     dpad::start(ctx, ctx.content_rect().center());
 }

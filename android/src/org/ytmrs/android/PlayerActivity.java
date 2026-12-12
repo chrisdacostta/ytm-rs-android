@@ -2,6 +2,7 @@ package org.ytmrs.android;
 
 import android.app.AlertDialog;
 import android.app.NativeActivity;
+import android.app.SearchManager;
 import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -13,7 +14,9 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.speech.RecognizerIntent;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -56,6 +59,7 @@ public final class PlayerActivity extends NativeActivity {
     private static final String KEY_ALIAS = "org.ytmrs.android.vault";
     private static final int PICK_AUDIO = 1;
     private static final int EXPORT_AUDIO = 2;
+    private static final int LISTEN = 3;
     private final Handler main = new Handler(Looper.getMainLooper());
     private File exportFile;
     private long uploadRequest;
@@ -88,6 +92,14 @@ public final class PlayerActivity extends NativeActivity {
         preferSmoothDisplay();
         configureSafeArea();
         if (Build.VERSION.SDK_INT >= 33) unregisterBack = BackApi33.register(this);
+        playFromSearch(getIntent());
+    }
+
+    // "Play X on ytm-rs" from an assistant.
+    private void playFromSearch(Intent intent) {
+        if (!MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(intent.getAction())) return;
+        PlaybackService.searchAndPlay(this, intent.getStringExtra(SearchManager.QUERY),
+            intent.getStringExtra(MediaStore.EXTRA_MEDIA_FOCUS));
     }
 
     private void preferSmoothDisplay() {
@@ -202,6 +214,7 @@ public final class PlayerActivity extends NativeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (intent.getDataString() != null) jamLink(intent.getDataString());
+        playFromSearch(intent);
     }
 
     public String initialLink() { return getIntent().getDataString(); }
@@ -299,7 +312,13 @@ public final class PlayerActivity extends NativeActivity {
                 requestFinished(request, null);
                 return;
             }
-            searchDialog = new MusicSearchDialog(this, light, this::findSuggestions, query -> {
+            Intent speech = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search music");
+            Runnable listen = speech.resolveActivity(getPackageManager()) == null ? null : () -> {
+                try { startActivityForResult(speech, LISTEN); } catch (RuntimeException ignored) {}
+            };
+            searchDialog = new MusicSearchDialog(this, light, this::findSuggestions, listen, query -> {
                 searchDialog = null;
                 requestFinished(request, query);
             });
@@ -626,6 +645,12 @@ public final class PlayerActivity extends NativeActivity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == LISTEN) {
+            List<String> heard = result == RESULT_OK && data != null
+                ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+            if (searchDialog != null && heard != null && !heard.isEmpty()) searchDialog.heard(heard.get(0));
+            return;
+        }
         if (code == EXPORT_AUDIO) {
             File source = exportFile;
             exportFile = null;

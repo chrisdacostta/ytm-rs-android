@@ -55,7 +55,7 @@ final class MusicSearchDialog extends Dialog {
     private String query = "";
     private String selected;
 
-    MusicSearchDialog(Activity activity, boolean light, SuggestionRequest request, Consumer<String> finish) {
+    MusicSearchDialog(Activity activity, boolean light, SuggestionRequest request, Runnable listen, Consumer<String> finish) {
         super(activity, light ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
         Context context = getContext();
         this.request = request;
@@ -103,6 +103,13 @@ final class MusicSearchDialog extends Dialog {
         clear.setVisibility(View.GONE);
         input.addView(clear, new LinearLayout.LayoutParams(dp(44), -1));
         clear.setOnClickListener(view -> field.setText(""));
+        // Speech to text, where the device has it. (A TV's remote dictates into the
+        // field itself, through its keyboard.)
+        if (listen != null) {
+            ImageButton mic = icon(R.drawable.search_mic, "Search by voice", contrast);
+            input.addView(mic, new LinearLayout.LayoutParams(dp(44), -1));
+            mic.setOnClickListener(view -> listen.run());
+        }
         ImageButton submit = icon(R.drawable.search_submit, "Search", contrast);
         toolbar.addView(submit, new LinearLayout.LayoutParams(dp(48), dp(48)));
         submit.setOnClickListener(view -> submit(field.getText().toString()));
@@ -199,6 +206,13 @@ final class MusicSearchDialog extends Dialog {
 
     private int dp(int points) {
         return Math.round(points * getContext().getResources().getDisplayMetrics().density);
+    }
+
+    // What was said into the microphone: searched at once.
+    void heard(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        field.setText(text);
+        submit(text);
     }
 
     private void submit(String text) {

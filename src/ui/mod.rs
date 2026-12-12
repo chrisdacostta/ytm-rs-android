@@ -7,6 +7,7 @@ mod ab_loop;
 mod account;
 mod actions;
 mod arrive;
+mod asked;
 mod autoscroll;
 mod bar_swipe;
 mod collections;
@@ -1030,6 +1031,8 @@ pub struct App {
     download_confirmations: dialogs::DownloadConfirmations,
     share_pending: Option<String>,
     smoke: Option<String>,
+    /// A voice assistant's "play X", searched for and waiting for its results.
+    asked: Option<crate::voice::Ask>,
     /// The one part of egui's memory that's saved (see `save`).
     zoom: f32,
 }
@@ -1461,6 +1464,7 @@ impl App {
             download_confirmations: Default::default(),
             share_pending: None,
             smoke: None,
+            asked: None,
             zoom: 1.0,
             home_mood: false,
         };
@@ -1986,6 +1990,7 @@ impl eframe::App for App {
         self.pump(ctx, now);
         #[cfg(target_os = "android")]
         mobile::take_search(self);
+        asked::take(self, ctx);
         self.sync_sleep();
         self.sync_staged();
         // A sorted playlist that loads again in a while, for its new order.

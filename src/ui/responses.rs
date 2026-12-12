@@ -263,6 +263,7 @@ impl App {
                         self.play_list(r.tracks.clone(), 0);
                     }
                 }
+                super::asked::found(self, &r);
                 self.search = Some(r);
                 self.loading = false;
             }

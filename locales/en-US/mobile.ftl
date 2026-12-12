@@ -193,3 +193,7 @@ tv-account-use = Use my account on the TV
 tv-account-mine = The TV is using your account
 tv-account-desc = Sign in to Google here and the TV plays from your library, playlists and likes. It's a sign-in for the TV alone; this phone stays as it is.
 tv-account-sent = Signing the TV in…
+
+## "Play X" from a voice assistant.
+voice-playing = Playing { $name }
+voice-nothing = Nothing found for “{ $query }”

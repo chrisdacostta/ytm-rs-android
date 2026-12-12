@@ -82,6 +82,9 @@ extern "system" fn Java_org_ytmrs_android_PlaybackService_mediaAction(
         4 => MediaControlEvent::Previous,
         5 => MediaControlEvent::SetPosition(MediaPosition(Duration::from_millis(position.max(0) as u64))),
         6 => MediaControlEvent::Stop,
+        // A remote's ⏩ and ⏪, and "Alexa, fast-forward".
+        7 => MediaControlEvent::Seek(souvlaki::SeekDirection::Forward),
+        8 => MediaControlEvent::Seek(souvlaki::SeekDirection::Backward),
         _ => return,
     };
     let callback = CALLBACK.lock().unwrap().clone();
@@ -101,4 +104,19 @@ extern "system" fn Java_org_ytmrs_android_PlaybackService_audioFocus(
     if let Some(audio) = FOCUS_AUDIO.lock().unwrap().as_ref() {
         audio.send(AudioCmd::AudioFocus(change));
     }
+}
+
+/// "Play X" from an assistant: the activity's search intent, or the media session's
+/// play-from-search (a car, Google Assistant while the app plays).
+#[unsafe(no_mangle)]
+extern "system" fn Java_org_ytmrs_android_PlaybackService_playFromSearch(
+    mut env: JNIEnv<'_>, _: JClass<'_>, query: jni::objects::JString<'_>, focus: jni::objects::JString<'_>,
+) {
+    let read = |env: &mut JNIEnv<'_>, s: &jni::objects::JString<'_>| -> Option<String> {
+        if s.is_null() { None } else { env.get_string(s).ok().map(Into::into) }
+    };
+    let query = read(&mut env, &query).unwrap_or_default();
+    let focus = read(&mut env, &focus);
+    crate::voice::push(crate::voice::parse(&query, focus.as_deref()));
+    super::wake();
 }
