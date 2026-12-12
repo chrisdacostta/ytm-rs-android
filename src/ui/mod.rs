@@ -105,6 +105,9 @@ pub enum Page {
     Explore,
     /// A Moods & genres category, by its browse params.
     Mood(String),
+    /// One of our own genres or moods, by its name: its playlists and songs, from a search
+    /// (for when YouTube Music sends no Moods & genres of its own).
+    Genre(String),
     Library(LibTab),
     Search(String),
     Album(String),
@@ -1708,7 +1711,7 @@ impl App {
             }
             Page::Explore => Some(Req::Explore(self.preferred_artist_ids())),
             Page::Mood(p) if self.mood.as_ref().is_none_or(|m| &m.params != p) => Some(Req::Mood(p.clone())),
-            Page::Search(q) if self.search.as_ref().is_none_or(|s| &s.query != q) => Some(Req::Search(q.clone())),
+            Page::Search(q) | Page::Genre(q) if self.search.as_ref().is_none_or(|s| &s.query != q) => Some(Req::Search(q.clone())),
             Page::Album(id) | Page::Playlist(id) => {
                 self.visit_list(id, matches!(self.page, Page::Album(_)));
                 None
@@ -1742,6 +1745,7 @@ impl App {
             Page::Home => self.home.is_some(),
             Page::Explore => self.explore.is_some(),
             Page::Mood(p) => self.mood.as_ref().is_some_and(|m| &m.params == p),
+            Page::Genre(q) => self.search.as_ref().is_some_and(|s| &s.query == q),
             Page::Album(id) | Page::Playlist(id) => self.opened(id).is_some(),
             Page::Artist(id) => self.artist.as_ref().is_some_and(|a| &a.id == id),
             Page::Library(LibTab::History) => self.history.is_some(),
