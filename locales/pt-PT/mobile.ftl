@@ -154,3 +154,34 @@ social-offline = Não foi possível falar com o servidor. Verifique a conexão.
 settings-welcome-again = Ecrã de boas-vindas
 settings-welcome-again-desc = O ecrã da primeira vez que a app abre, com o início de sessão.
 settings-welcome-show = Ver
+tv-play-on-tv = Reproduzir na TV
+tv-help = Abra o ytm-rs no Fire TV Stick ou na Android TV. A TV e este telemóvel têm de estar na mesma rede Wi-Fi.
+tv-looking = A procurar TVs na sua rede Wi-Fi…
+tv-none-found = Nenhuma TV encontrada
+tv-search-again = Procurar novamente
+tv-type-ip = Ou escreva o endereço que aparece em baixo, no ecrã da TV
+tv-connect = Ligar
+tv-bad-ip = Isso não é um endereço IP, como 192.168.0.10
+tv-connecting = A ligar a { $name }…
+tv-playing-on = A reproduzir em { $name }
+tv-nothing = Nada a tocar na TV
+tv-disconnect = Desligar
+tv-disconnected = Desligado de { $name }
+tv-failed = Não foi possível ligar a { $name }
+tv-queue = A seguir na TV
+tv-be-a-tv = Usar este dispositivo como TV
+tv-be-a-tv-desc = Os telemóveis na mesma rede Wi-Fi encontram-no e reproduzem nele.
+tv-ready = Pronto a tocar
+tv-ready-steps = No telemóvel, abra o ytm-rs, toque no botão de TV no topo do Início e escolha { $name }.
+tv-now-playing = A tocar
+tv-paused = Em pausa
+tv-loading = A carregar
+tv-waiting = À espera de um telemóvel
+tv-phones = { $count ->
+    [one] 1 telemóvel ligado
+   *[other] { $count } telemóveis ligados
+}
+tv-address = { $name } · { $ip }
+tv-keys = OK: reproduzir ou pausar · ◀ ▶: música anterior ou seguinte
+tv-exit = Sair do modo TV
+tv-busy = Não foi possível iniciar o modo TV: { $error }

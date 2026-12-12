@@ -57,6 +57,8 @@ mod stream;
 mod theme;
 mod transfer;
 mod translate;
+#[cfg(any(target_os = "android", test))]
+mod tv;
 #[cfg_attr(target_os = "android", path = "android/tray.rs")]
 mod tray;
 #[cfg_attr(target_os = "android", path = "android/turnstile.rs")]

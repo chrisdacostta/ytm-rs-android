@@ -117,6 +117,21 @@ pub fn install_update(path: &Path) -> Result<(), String> {
     }
 }
 
+/// A TV (Fire TV, Android TV): the app opens as a receiver phones play on.
+pub fn is_television() -> bool {
+    with_activity(|env, activity| env.call_method(activity, "isTelevision", "()Z", &[])?.z()).unwrap_or(false)
+}
+
+/// The name people gave this device, else its model.
+pub fn device_name() -> String {
+    string_method("deviceName").unwrap_or_else(|| "Android".into())
+}
+
+/// As a TV: the screen stays on and Wi-Fi passes the phones' broadcasts on.
+pub fn tv_mode(on: bool) {
+    let _ = with_activity(|env, activity| env.call_method(activity, "tvMode", "(Z)V", &[JValue::Bool(on.into())]).map(drop));
+}
+
 pub fn time_zone() -> String {
     string_method("timeZone").unwrap_or_else(|| "UTC".into())
 }

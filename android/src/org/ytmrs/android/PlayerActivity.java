@@ -698,6 +698,52 @@ public final class PlayerActivity extends NativeActivity {
         return kind + "\t" + (name == null || kind.equals("wired") ? "" : name);
     }
 
+    // A TV (Fire TV, Android TV, Google TV): the app opens as a receiver phones play on.
+    public boolean isTelevision() {
+        android.app.UiModeManager mode = getSystemService(android.app.UiModeManager.class);
+        if (mode != null && mode.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        PackageManager packages = getPackageManager();
+        return packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            || packages.hasSystemFeature("amazon.hardware.fire_tv");
+    }
+
+    // The name people gave this device (Fire TV and Android TV keep one), else its model.
+    public String deviceName() {
+        String name = null;
+        try {
+            name = android.provider.Settings.Global.getString(getContentResolver(), "device_name");
+        } catch (RuntimeException ignored) {
+        }
+        if (name == null || name.trim().isEmpty()) name = Build.MODEL;
+        return name;
+    }
+
+    private android.net.wifi.WifiManager.MulticastLock tvLock;
+
+    // As a TV: the screen stays on, and Wi-Fi keeps passing on the phones' broadcasts,
+    // which some devices drop to save power.
+    public void tvMode(boolean on) {
+        runOnUiThread(() -> {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        try {
+            if (on && tvLock == null) {
+                android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wifi != null) {
+                    tvLock = wifi.createMulticastLock("ytm-rs-tv");
+                    tvLock.setReferenceCounted(false);
+                    tvLock.acquire();
+                }
+            } else if (!on && tvLock != null) {
+                tvLock.release();
+                tvLock = null;
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("ytm-rs", "TV mode: multicast lock", e);
+        }
+    }
+
     public String installUpdate(String path) {
         return UpdateInstaller.install(this, path);
     }

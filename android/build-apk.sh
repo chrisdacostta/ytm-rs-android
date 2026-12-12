@@ -16,6 +16,11 @@ trap 'rm -rf "$scratch"' EXIT
 cd "$work"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android26-clang"
 export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$bin/x86_64-linux-android26-clang"
+# 32-bit ARM: Fire TV Sticks and most Android TVs, whose system is 32-bit even on a 64-bit chip.
+export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi26-clang"
+export CC_armv7_linux_androideabi="$CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER"
+export CXX_armv7_linux_androideabi="$bin/armv7a-linux-androideabi26-clang++"
+export AR_armv7_linux_androideabi="$bin/llvm-ar"
 export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
 export CC_x86_64_linux_android="$CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER"
 export CXX_aarch64_linux_android="$bin/aarch64-linux-android26-clang++"
@@ -25,9 +30,10 @@ export LIBCLANG_PATH="$bin/../lib"
 export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$bin/../sysroot -resource-dir=$bin/../lib/clang/19"
 
 if [[ "${YTM_SKIP_RUST_BUILD:-0}" != 1 ]]; then
-    cargo build --locked --profile android --lib --target aarch64-linux-android --target x86_64-linux-android
+    cargo build --locked --profile android --lib --target aarch64-linux-android --target x86_64-linux-android \
+        --target armv7-linux-androideabi
 fi
-mkdir -p "$scratch/classes" "$scratch/dex" "$scratch/apk/lib/arm64-v8a" "$scratch/apk/lib/x86_64" "$(dirname "$out")"
+mkdir -p "$scratch/classes" "$scratch/dex" "$scratch/apk/lib/arm64-v8a" "$scratch/apk/lib/x86_64" "$scratch/apk/lib/armeabi-v7a" "$(dirname "$out")"
 sdk_jars=()
 if [[ -n "${DISCORD_ANDROID_AAR:-}" ]]; then
     discord_id="${DISCORD_APPLICATION_ID:?Set DISCORD_APPLICATION_ID to your public Discord Application ID}"
@@ -69,7 +75,8 @@ mapfile -t class_files < <(find "$scratch/classes" -name '*.class' | sort)
 cp "$scratch/dex/"classes*.dex "$scratch/apk/"
 cp target/aarch64-linux-android/android/libytm_rs.so "$scratch/apk/lib/arm64-v8a/"
 cp target/x86_64-linux-android/android/libytm_rs.so "$scratch/apk/lib/x86_64/"
-for mapping in arm64-v8a:aarch64-linux-android x86_64:x86_64-linux-android; do
+cp target/armv7-linux-androideabi/android/libytm_rs.so "$scratch/apk/lib/armeabi-v7a/"
+for mapping in arm64-v8a:aarch64-linux-android x86_64:x86_64-linux-android armeabi-v7a:arm-linux-androideabi; do
     abi="${mapping%:*}"
     triple="${mapping#*:}"
     if "$bin/llvm-readelf" -d "$scratch/apk/lib/$abi/libytm_rs.so" | grep 'libc++_shared.so' >/dev/null; then
