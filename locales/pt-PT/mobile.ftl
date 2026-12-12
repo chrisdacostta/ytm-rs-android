@@ -74,6 +74,15 @@ update-ready = Pronta para instalar
 update-install-tap = Confirme na tela do Android, ou toque aqui de novo
 update-failed = Não deu para baixar a atualização
 update-retry = Toque para tentar de novo
+update-now = Atualizar agora
+update-version-size = Versão { $version } · { $size } MB
+update-sheet-note = Descarrega aqui mesmo e instala por cima. Nada se perde.
+update-progress-mb = { $done } de { $total } MB
+update-hide = Ocultar
+update-install = Instalar
+update-install-note = Confirme no ecrã do Android para terminar.
+update-failed-note = Verifique a ligação e tente de novo.
+update-retry-short = Tentar de novo
 
 ## O primeiro acesso no celular, e as novidades depois de atualizar.
 welcome-title = Bem-vindo
@@ -142,3 +151,6 @@ social-sent = Enviado para { $name }
 social-handle-taken = Esse nome de usuário já existe.
 social-too-many = Muitos de uma vez. Tente de novo daqui a pouco.
 social-offline = Não foi possível falar com o servidor. Verifique a conexão.
+settings-welcome-again = Ecrã de boas-vindas
+settings-welcome-again-desc = O ecrã da primeira vez que a app abre, com o início de sessão.
+settings-welcome-show = Ver

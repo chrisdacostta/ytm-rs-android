@@ -3935,6 +3935,16 @@ fn settings_about(app: &mut App, ui: &mut Ui) {
             ui.ctx().copy_text(version);
             app.toast(tr!("settings-version-copied"));
         }
+        // The phone's first-start welcome, to see it again.
+        if PHONE {
+            divider(ui);
+            setting_row(ui, tr!("settings-welcome-again"), Some(tr!("settings-welcome-again-desc")), |ui| {
+                if pill(ui, tr!("settings-welcome-show"), None, false).clicked() {
+                    app.welcomed = false;
+                    app.settings_open = false;
+                }
+            });
+        }
         divider(ui);
         setting_row(ui, tr!("settings-log-files"), Some(tr!("settings-log-files-desc")), |ui| {
             if pill(ui, tr!("settings-open"), Some(icon::FOLDER_OPEN), false).clicked() {

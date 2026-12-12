@@ -74,6 +74,15 @@ update-ready = Ready to install
 update-install-tap = Confirm on the screen Android shows, or tap here again
 update-failed = The update didn't download
 update-retry = Tap to try again
+update-now = Update now
+update-version-size = Version { $version } · { $size } MB
+update-sheet-note = It downloads here and installs over this one. Nothing is lost.
+update-progress-mb = { $done } of { $total } MB
+update-hide = Hide
+update-install = Install
+update-install-note = Confirm on the screen Android shows to finish.
+update-failed-note = Check your connection and try again.
+update-retry-short = Try again
 
 ## The phone's first start, and what's new after an update.
 welcome-title = Welcome
@@ -142,3 +151,6 @@ social-sent = Sent to { $name }
 social-handle-taken = That username is taken.
 social-too-many = Too many at once. Try again in a while.
 social-offline = Couldn't reach the server. Check your connection.
+settings-welcome-again = Welcome screen
+settings-welcome-again-desc = The screen shown on the first start, with sign-in.
+settings-welcome-show = Show
