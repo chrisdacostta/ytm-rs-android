@@ -185,3 +185,7 @@ tv-address = { $name } · { $ip }
 tv-keys = OK: play or pause · ◀ ▶: previous or next song
 tv-exit = Exit TV mode
 tv-busy = Couldn't start the TV receiver: { $error }
+tv-update-available = Update ready · press ▲ to install
+tv-update-downloading = Downloading the update: { $percent }%
+tv-update-installing = Confirm the install on screen · ▲ asks again
+tv-update-failed = The update didn't go through · press ▲ to try again

@@ -605,11 +605,51 @@ fn remote(app: &mut App, ui: &mut Ui, accent: Color32) {
 
 // ------------------------------------------------------------------------ TV
 
-/// The TV's whole screen: what plays, big, and how to play on it from a phone.
+/// The TV's own update, as one line for its screen, when there is one. Elsewhere than on
+/// Android, `YTM_TV_UPDATE=1` shows how one looks.
+fn update_line(ctx: &egui::Context) -> Option<String> {
+    #[cfg(target_os = "android")]
+    {
+        use crate::android::update::{self, Status};
+        let c = ctx.clone();
+        update::check_once(move || c.request_repaint());
+        match update::status() {
+            Status::None => None,
+            Status::Available(_) => Some(crate::tr!("tv-update-available").to_owned()),
+            Status::Downloading(_, p) => {
+                ctx.request_repaint_after(Duration::from_millis(200));
+                Some(crate::tr!("tv-update-downloading", percent = (p * 100.0).round() as i64))
+            }
+            Status::Installing(..) => Some(crate::tr!("tv-update-installing").to_owned()),
+            Status::Failed(..) => Some(crate::tr!("tv-update-failed").to_owned()),
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = ctx;
+        super::dev::dev_var("YTM_TV_UPDATE").map(|_| crate::tr!("tv-update-available").to_owned())
+    }
+}
+
+/// ▲ on the remote: download the update, or ask the installer again.
+fn start_update(ctx: &egui::Context) {
+    #[cfg(target_os = "android")]
+    {
+        let c = ctx.clone();
+        crate::android::update::start(move || c.request_repaint());
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = ctx;
+}
+
+/// The TV's whole screen: what plays, big, and how to play on it from a phone. Sized for
+/// a room, not a desk: everything scales with the screen, at the sizes TV apps use.
 pub(super) fn screen(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    // The remote: OK plays or pauses, left and right skip.
-    let (ok, left, right) = ctx.input(|i| (i.key_pressed(Key::Enter) || i.key_pressed(Key::Space), i.key_pressed(Key::ArrowLeft), i.key_pressed(Key::ArrowRight)));
+    // The remote: OK plays or pauses, left and right skip, up updates.
+    let (ok, left, right, up) = ctx.input(|i| {
+        (i.key_pressed(Key::Enter) || i.key_pressed(Key::Space), i.key_pressed(Key::ArrowLeft), i.key_pressed(Key::ArrowRight), i.key_pressed(Key::ArrowUp))
+    });
     if ok {
         app.toggle();
     }
@@ -619,55 +659,64 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
     if right {
         app.next();
     }
+    let update = update_line(&ctx);
+    if up && update.is_some() {
+        start_update(&ctx);
+    }
     let full = ctx.viewport_rect();
     let safe = ctx.content_rect();
     let accent = app.accent_color();
     let p = ui.painter().clone();
     p.rect_filled(full, 0.0, Color32::from_rgb(10, 9, 12));
+    // One unit is a point on a 960×540 screen (a 1080p TV at its usual density), so a TV of
+    // any size and density shows the same picture. Sizes follow the TV type scale the big
+    // TV apps use (Android TV's Material): 36 for titles, 22 under them, 16–18 to read, 13–14
+    // for small print.
+    let k = (safe.height() / 540.0).min(safe.width() / 960.0).max(0.4);
+    // Clear of the edges some TVs crop: 58 at the sides, 28 above and below.
+    let (mx, my) = (58.0 * k, 28.0 * k);
+    let footer_h = 52.0 * k;
+    let body = Rect::from_min_max(safe.min + vec2(mx, my), safe.max - vec2(mx, my + footer_h));
+    let white = |a: u8| Color32::from_white_alpha(a);
     let track = app.playing_track().cloned();
-    if let Some(t) = &track {
-        // The cover, blown up and dimmed, behind everything.
-        widgets::paint_cover_fill(ui, full, &t.thumbs, Color32::from_white_alpha(70));
-        p.rect_filled(full, 0.0, Color32::from_black_alpha(150));
-    }
-    let h = safe.height();
-    let w = safe.width();
-    let unit = (h / 540.0).min(w / 960.0).max(0.5);
-    let margin = 48.0 * unit;
-    let footer_h = 56.0 * unit;
-    let body = Rect::from_min_max(safe.min + vec2(margin, margin), safe.max - vec2(margin, margin + footer_h));
-    let peers = app.tv.receiver.as_ref().map_or(0, tv::Receiver::peers);
     match &track {
         Some(t) => {
-            let side = body.height().min(body.width() * 0.42);
+            // The cover, blown up and dimmed, behind everything.
+            widgets::paint_cover_fill(ui, full, &t.thumbs, white(70));
+            p.rect_filled(full, 0.0, Color32::from_black_alpha(150));
+            let side = body.height().min(body.width() * 0.40).min(340.0 * k);
             let art = Rect::from_min_size(pos2(body.left(), body.center().y - side / 2.0), vec2(side, side));
-            p.rect_filled(art.translate(vec2(0.0, 10.0 * unit)), 22.0 * unit, Color32::from_black_alpha(90));
-            widgets::paint_cover(ui, art, &t.thumbs, 18.0 * unit, 1.0);
-            let x = art.right() + 44.0 * unit;
+            p.rect_filled(art.translate(vec2(0.0, 10.0 * k)), 22.0 * k, Color32::from_black_alpha(90));
+            widgets::paint_cover(ui, art, &t.thumbs, 18.0 * k, 1.0);
+            let x = art.right() + 48.0 * k;
             let tw = body.right() - x;
-            let mut y = body.center().y - 96.0 * unit;
+            let album = t.album.as_ref().map(|a| a.name.as_str()).filter(|a| !a.is_empty());
+            // The column of words, centred on the cover.
+            let height = (22.0 + 46.0 + 28.0 + if album.is_some() { 22.0 } else { 0.0 } + 24.0 + 4.0 + 12.0 + 16.0) * k;
+            let mut y = art.center().y - height / 2.0;
             let status = if app.buffering { crate::tr!("tv-loading") } else if app.playing() { crate::tr!("tv-now-playing") } else { crate::tr!("tv-paused") };
-            widgets::text_at(ui, pos2(x, y), &status.to_uppercase(), theme::semibold(15.0 * unit), accent, tw);
-            y += 30.0 * unit;
-            widgets::title_at(ui, pos2(x, y), &t.title, t.explicit, theme::bold(44.0 * unit), Color32::WHITE, tw);
-            y += 60.0 * unit;
-            widgets::text_at(ui, pos2(x, y), &t.artist_line(), theme::regular(26.0 * unit), Color32::from_white_alpha(210), tw);
-            if let Some(album) = &t.album {
-                y += 36.0 * unit;
-                widgets::text_at(ui, pos2(x, y), &album.name, theme::regular(19.0 * unit), Color32::from_white_alpha(150), tw);
+            widgets::text_at(ui, pos2(x, y), &status.to_uppercase(), theme::semibold(14.0 * k), accent, tw);
+            y += 22.0 * k;
+            widgets::title_at(ui, pos2(x, y), &t.title, t.explicit, theme::bold(36.0 * k), Color32::WHITE, tw);
+            y += 46.0 * k;
+            widgets::text_at(ui, pos2(x, y), &t.artist_line(), theme::regular(22.0 * k), white(215), tw);
+            y += 28.0 * k;
+            if let Some(album) = album {
+                widgets::text_at(ui, pos2(x, y), album, theme::regular(16.0 * k), white(150), tw);
+                y += 22.0 * k;
             }
-            y += 60.0 * unit;
+            y += 24.0 * k;
             let pos = app.audio.status.position_smooth().as_secs_f32();
             let dur = app.audio.status.duration().map(|d| d.as_secs_f32()).or(t.duration.map(|d| d as f32)).unwrap_or(0.0);
-            let bar = Rect::from_min_size(pos2(x, y), vec2(tw, 6.0 * unit));
-            p.rect_filled(bar, 3.0 * unit, Color32::from_white_alpha(45));
+            let bar = Rect::from_min_size(pos2(x, y), vec2(tw, 4.0 * k));
+            p.rect_filled(bar, 2.0 * k, white(45));
             if dur > 0.0 {
                 let f = (pos / dur).clamp(0.0, 1.0);
-                p.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * f, bar.height())), 3.0 * unit, accent);
+                p.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * f, bar.height())), 2.0 * k, accent);
             }
-            y += 22.0 * unit;
-            p.text(pos2(x, y), Align2::LEFT_TOP, fmt_time(pos), theme::regular(15.0 * unit), Color32::from_white_alpha(170));
-            p.text(pos2(bar.right(), y), Align2::RIGHT_TOP, fmt_time(dur), theme::regular(15.0 * unit), Color32::from_white_alpha(170));
+            y += 12.0 * k;
+            p.text(pos2(x, y), Align2::LEFT_TOP, fmt_time(pos), theme::regular(14.0 * k), white(180));
+            p.text(pos2(bar.right(), y), Align2::RIGHT_TOP, fmt_time(dur), theme::regular(14.0 * k), white(180));
             if app.playing() || app.buffering {
                 ctx.request_repaint_after(Duration::from_millis(250));
             }
@@ -681,42 +730,57 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
             gradient(&p, Rect::from_min_max(full.min, pos2(full.right(), full.center().y)), Color32::from_black_alpha(200), Color32::from_black_alpha(120));
             gradient(&p, Rect::from_min_max(pos2(full.left(), full.center().y), full.max), Color32::from_black_alpha(120), Color32::from_black_alpha(230));
             let a = ease(t, 0.4, 0.7);
-            let rise = 24.0 * unit * (1.0 - a);
+            let rise = 24.0 * k * (1.0 - a);
             let steps = crate::tr!("tv-ready-steps", name = app.tv.name.as_str());
-            let mut job = egui::text::LayoutJob::simple(steps, theme::regular(20.0 * unit), Color32::from_white_alpha(215).gamma_multiply(a), (body.width() * 0.55).max(200.0));
+            let wrap = (body.width() * 0.7).min(620.0 * k);
+            let mut job = egui::text::LayoutJob::simple(steps, theme::regular(18.0 * k), white(220).gamma_multiply(a), wrap);
             job.halign = egui::Align::Center;
             let g = p.layout_job(job);
-            let panel = Rect::from_center_size(body.center() + vec2(0.0, rise), vec2(g.size().x.max(420.0 * unit) + 112.0 * unit, 278.0 * unit + g.size().y));
-            p.rect_filled(panel, 28.0 * unit, Color32::from_rgba_unmultiplied(12, 10, 14, (205.0 * a) as u8));
-            p.rect_stroke(panel, 28.0 * unit, egui::Stroke::new(1.0, Color32::from_white_alpha((22.0 * a) as u8)), egui::StrokeKind::Inside);
-            let c = pos2(panel.center().x, panel.top() + 96.0 * unit);
+            let width = (g.size().x.max(420.0 * k) + 80.0 * k).min(body.width());
+            let height = 204.0 * k + g.size().y;
+            // Centred, and below the update line when there's one.
+            let top = if update.is_some() { safe.top() + my + 46.0 * k } else { body.top() };
+            let cy = body.center().y.max(top + height / 2.0);
+            let panel = Rect::from_center_size(pos2(body.center().x, cy + rise), vec2(width, height));
+            p.rect_filled(panel, 24.0 * k, Color32::from_rgba_unmultiplied(12, 10, 14, (205.0 * a) as u8));
+            p.rect_stroke(panel, 24.0 * k, egui::Stroke::new(1.0, white((22.0 * a) as u8)), egui::StrokeKind::Inside);
+            let c = pos2(panel.center().x, panel.top() + 64.0 * k);
             let beat = ((ui.input(|i| i.time) * 1.6).sin() as f32 * 0.5 + 0.5) * 0.08;
-            p.circle_filled(c, 62.0 * unit * (1.0 + beat), theme::with_alpha(accent, 0.16 * a));
-            logo(&p, c, 92.0 * unit, a);
-            p.text(c + vec2(0.0, 104.0 * unit), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(38.0 * unit), Color32::WHITE.gamma_multiply(a));
-            p.galley(pos2(panel.center().x, c.y + 140.0 * unit), g, Color32::WHITE);
+            p.circle_filled(c, 38.0 * k * (1.0 + beat), theme::with_alpha(accent, 0.16 * a));
+            logo(&p, c, 56.0 * k, a);
+            p.text(c + vec2(0.0, 70.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(36.0 * k), Color32::WHITE.gamma_multiply(a));
+            p.galley(pos2(panel.center().x, c.y + 100.0 * k), g, Color32::WHITE);
             ctx.request_repaint();
         }
     }
     // The footer: who's connected, this TV's name and address, and the remote's keys.
-    gradient(&p, Rect::from_min_max(pos2(full.left(), full.bottom() - 170.0 * unit), full.max), Color32::TRANSPARENT, Color32::from_black_alpha(215));
-    let fy = safe.bottom() - margin * 0.6 - footer_h / 2.0;
+    gradient(&p, Rect::from_min_max(pos2(full.left(), full.bottom() - 150.0 * k), full.max), Color32::TRANSPARENT, Color32::from_black_alpha(215));
+    let peers = app.tv.receiver.as_ref().map_or(0, tv::Receiver::peers);
+    let fy = safe.bottom() - my - footer_h / 2.0;
     let left_text = match (&app.tv.receiver_error, peers) {
         (Some(e), _) => crate::tr!("tv-busy", error = e.as_str()),
         (None, 0) => crate::tr!("tv-waiting").to_owned(),
         (None, n) => crate::tr!("tv-phones", count = n as i64),
     };
-    widgets::icon_at(ui, pos2(safe.left() + margin + 10.0 * unit, fy), icon::CAST, 20.0 * unit, if peers > 0 { accent } else { Color32::from_white_alpha(170) });
-    p.text(pos2(safe.left() + margin + 30.0 * unit, fy), Align2::LEFT_CENTER, left_text, theme::semibold(16.0 * unit), Color32::from_white_alpha(220));
+    widgets::icon_at(ui, pos2(safe.left() + mx + 10.0 * k, fy), icon::CAST, 20.0 * k, if peers > 0 { accent } else { white(180) });
+    p.text(pos2(safe.left() + mx + 30.0 * k, fy), Align2::LEFT_CENTER, left_text, theme::semibold(16.0 * k), white(225));
     let ip = app.tv.ip.map(|ip| ip.to_string()).unwrap_or_else(|| "—".into());
     let id = crate::tr!("tv-address", name = app.tv.name.as_str(), ip = ip.as_str());
-    p.text(pos2(safe.right() - margin, fy - 10.0 * unit), Align2::RIGHT_CENTER, id, theme::semibold(16.0 * unit), Color32::from_white_alpha(220));
-    p.text(pos2(safe.right() - margin, fy + 14.0 * unit), Align2::RIGHT_CENTER, crate::tr!("tv-keys"), theme::regular(13.0 * unit), Color32::from_white_alpha(140));
+    p.text(pos2(safe.right() - mx, fy - 10.0 * k), Align2::RIGHT_CENTER, id, theme::semibold(16.0 * k), white(225));
+    p.text(pos2(safe.right() - mx, fy + 12.0 * k), Align2::RIGHT_CENTER, crate::tr!("tv-keys"), theme::regular(13.0 * k), white(150));
+    // A new version, at the top: ▲ on the remote gets it.
+    if let Some(line) = update {
+        let g = p.layout_no_wrap(line, theme::semibold(14.0 * k), Color32::WHITE);
+        let pill = Rect::from_min_size(pos2(safe.right() - mx - g.size().x - 54.0 * k, safe.top() + my), vec2(g.size().x + 54.0 * k, 34.0 * k));
+        p.rect_filled(pill, 17.0 * k, accent);
+        widgets::icon_at(ui, pos2(pill.left() + 20.0 * k, pill.center().y), icon::DOWNLOAD, 16.0 * k, theme::on_fill(accent));
+        p.galley(pos2(pill.left() + 36.0 * k, pill.center().y - g.size().y / 2.0), g, theme::on_fill(accent));
+    }
     // A phone or tablet made a TV goes back by touch; a real TV stays one.
     if app.tv.is_tv != Some(true) {
-        let exit = Rect::from_min_size(pos2(safe.right() - margin - 170.0, safe.top() + 16.0), vec2(170.0, 40.0));
+        let exit = Rect::from_min_size(pos2(safe.left() + mx, safe.top() + my), vec2(170.0, 40.0));
         let r = widgets::named(ui.interact(exit, ui.scope_id().with("tv-exit"), Sense::click()), crate::tr!("tv-exit"));
-        p.rect_filled(exit, 20.0, Color32::from_white_alpha(if r.is_pointer_button_down_on() { 50 } else { 28 }));
+        p.rect_filled(exit, 20.0, white(if r.is_pointer_button_down_on() { 50 } else { 28 }));
         p.text(exit.center(), Align2::CENTER_CENTER, crate::tr!("tv-exit"), theme::semibold(14.0), Color32::WHITE);
         if r.clicked() {
             app.tv.receiver_setting = Some(false);
