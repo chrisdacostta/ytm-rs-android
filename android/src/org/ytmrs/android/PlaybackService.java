@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.SearchManager;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -17,7 +18,9 @@ import android.graphics.BitmapFactory;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.IBinder;
+import android.provider.MediaStore;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -64,6 +67,7 @@ public final class PlaybackService extends MediaBrowserService {
 
     private static native void mediaAction(int action, long position);
     private static native void audioFocus(int change);
+    static native void playFromSearch(String query, String focus);
 
     @Override public void onCreate() {
         super.onCreate();
@@ -86,6 +90,12 @@ public final class PlaybackService extends MediaBrowserService {
             @Override public void onSkipToPrevious() { send(4, 0); }
             @Override public void onSeekTo(long position) { send(5, position); }
             @Override public void onStop() { dispatchAction(6, 0); }
+            @Override public void onFastForward() { dispatchAction(7, 0); }
+            @Override public void onRewind() { dispatchAction(8, 0); }
+            @Override public void onPlayFromSearch(String query, Bundle extras) {
+                String focus = extras == null ? null : extras.getString(MediaStore.EXTRA_MEDIA_FOCUS);
+                searchAndPlay(PlaybackService.this, query, focus);
+            }
         });
         session.setSessionActivity(PendingIntent.getActivity(this, 0,
             new Intent(this, PlayerActivity.class), PendingIntent.FLAG_IMMUTABLE));
@@ -133,6 +143,19 @@ public final class PlaybackService extends MediaBrowserService {
             mediaAction(action, position);
         } catch (UnsatisfiedLinkError notLoaded) {
             // The app isn't open: open it on the phone to start listening.
+        }
+    }
+
+    // The app open: it searches and plays. Closed: it opens with the search, which then does.
+    static void searchAndPlay(Context context, String query, String focus) {
+        try {
+            playFromSearch(query == null ? "" : query, focus);
+        } catch (UnsatisfiedLinkError notLoaded) {
+            Intent open = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                .setClass(context, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(SearchManager.QUERY, query);
+            if (focus != null) open.putExtra(MediaStore.EXTRA_MEDIA_FOCUS, focus);
+            try { context.startActivity(open); } catch (RuntimeException ignored) {}
         }
     }
 
@@ -235,7 +258,8 @@ public final class PlaybackService extends MediaBrowserService {
         session.setMetadata(metadata.build());
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE |
             PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO |
-            PlaybackState.ACTION_STOP;
+            PlaybackState.ACTION_STOP | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND |
+            PlaybackState.ACTION_PLAY_FROM_SEARCH;
         session.setPlaybackState(new PlaybackState.Builder().setActions(actions)
             .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                 intent.getLongExtra("position", 0), playing ? 1.0f : 0.0f).build());

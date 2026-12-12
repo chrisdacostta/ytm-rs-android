@@ -55,6 +55,7 @@ mod shader;
 mod sponsorblock;
 mod stream;
 mod theme;
+mod voice;
 mod transfer;
 mod translate;
 mod tv;

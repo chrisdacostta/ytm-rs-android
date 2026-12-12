@@ -193,3 +193,7 @@ tv-account-use = Usar a minha conta na TV
 tv-account-mine = A TV está a usar a sua conta
 tv-account-desc = Inicie sessão no Google aqui e a TV toca da sua biblioteca, playlists e gostos. É uma sessão só para a TV; este telemóvel fica como está.
 tv-account-sent = A iniciar sessão na TV com a sua conta…
+
+## "Play X" from a voice assistant.
+voice-playing = A tocar { $name }
+voice-nothing = Nada encontrado para “{ $query }”
