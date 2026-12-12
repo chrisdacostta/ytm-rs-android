@@ -5,7 +5,7 @@
 
 use egui::{Align2, Color32, Rect, Sense, Ui, pos2, vec2};
 
-use super::welcome::{ease, logo, since};
+use super::brand::{ease, logo, since};
 use super::{App, widgets};
 use crate::android::update::{self, Status};
 use crate::theme;

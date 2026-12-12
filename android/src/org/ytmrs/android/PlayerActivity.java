@@ -718,6 +718,29 @@ public final class PlayerActivity extends NativeActivity {
         return name;
     }
 
+    // The whole screen, no system bars, as TV apps are: they come back with a swipe on a
+    // phone or tablet made a TV.
+    @SuppressWarnings("deprecation")
+    private void fullScreen(boolean on) {
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController bars = window.getInsetsController();
+            if (bars == null) return;
+            if (on) {
+                bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.systemBars());
+            } else {
+                bars.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            View decor = window.getDecorView();
+            decor.setSystemUiVisibility(on
+                ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                : 0);
+        }
+    }
+
     private android.net.wifi.WifiManager.MulticastLock tvLock;
 
     // As a TV: the screen stays on, and Wi-Fi keeps passing on the phones' broadcasts,
@@ -726,6 +749,7 @@ public final class PlayerActivity extends NativeActivity {
         runOnUiThread(() -> {
             if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            fullScreen(on);
         });
         try {
             if (on && tvLock == null) {

@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_os = "android"), allow(dead_code))]
+
 //! Play on a TV (see `crate::tv`), on screen.
 //!
 //! On a TV the app is a receiver: a full-screen "now playing" that phones on the same
@@ -11,7 +13,7 @@ use std::time::Duration;
 
 use egui::{Align2, Color32, Key, Rect, Sense, Ui, pos2, vec2};
 
-use super::welcome::logo;
+use super::brand::{cover_tiles, ease, gradient, logo, since, tile_colour};
 use super::{Action, App, widgets};
 use crate::model::Target;
 use crate::theme::{self, icon};
@@ -65,6 +67,29 @@ impl Tv {
     }
 }
 
+/// This device is a TV. Elsewhere than on Android, only with `YTM_TV` set: a preview of
+/// the TV's screen, for trying it out on a computer.
+fn is_television() -> bool {
+    #[cfg(target_os = "android")]
+    return crate::android::is_television();
+    #[cfg(not(target_os = "android"))]
+    super::dev::dev_var("YTM_TV").is_some()
+}
+
+fn device_name() -> String {
+    #[cfg(target_os = "android")]
+    return crate::android::device_name();
+    #[cfg(not(target_os = "android"))]
+    "TV da sala".into()
+}
+
+fn set_mode(on: bool) {
+    #[cfg(target_os = "android")]
+    crate::android::tv_mode(on);
+    #[cfg(not(target_os = "android"))]
+    let _ = on;
+}
+
 fn waker(ctx: &egui::Context) -> tv::Wake {
     let c = ctx.clone();
     Arc::new(move || c.request_repaint())
@@ -73,13 +98,13 @@ fn waker(ctx: &egui::Context) -> tv::Wake {
 /// Every frame, from `logic`: the receiver's commands and state, and the link's.
 pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
     if app.tv.is_tv.is_none() {
-        app.tv.is_tv = Some(crate::android::is_television());
-        app.tv.name = crate::android::device_name();
+        app.tv.is_tv = Some(is_television());
+        app.tv.name = device_name();
     }
     let receiving = app.tv.receiving();
     if app.tv.mode_applied != Some(receiving) {
         app.tv.mode_applied = Some(receiving);
-        crate::android::tv_mode(receiving);
+        set_mode(receiving);
         if receiving {
             // A TV is never a phone's remote too.
             app.tv.link = None;
@@ -648,18 +673,33 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
             }
         }
         None => {
-            let c = pos2(body.center().x, body.center().y - 60.0 * unit);
-            let beat = ((ui.input(|i| i.time) * 1.6).sin() as f32 * 0.5 + 0.5) * 0.08;
-            p.circle_filled(c, 92.0 * unit * (1.0 + beat), theme::with_alpha(accent, 0.12));
-            logo(&p, c, 118.0 * unit, 1.0);
-            p.text(c + vec2(0.0, 118.0 * unit), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(36.0 * unit), Color32::WHITE);
+            // Opening: a wall of covers in columns, drifting, under a dark veil, and how to
+            // play on this TV in the middle of it.
+            let t = since(&ctx, "tv-open", 2.0);
+            let tiles = cover_tiles(app, 90);
+            mosaic(ui, full, &tiles, ease(t, 0.0, 1.2));
+            gradient(&p, Rect::from_min_max(full.min, pos2(full.right(), full.center().y)), Color32::from_black_alpha(200), Color32::from_black_alpha(120));
+            gradient(&p, Rect::from_min_max(pos2(full.left(), full.center().y), full.max), Color32::from_black_alpha(120), Color32::from_black_alpha(230));
+            let a = ease(t, 0.4, 0.7);
+            let rise = 24.0 * unit * (1.0 - a);
             let steps = crate::tr!("tv-ready-steps", name = app.tv.name.as_str());
-            let g = p.layout(steps, theme::regular(19.0 * unit), Color32::from_white_alpha(190), (body.width() * 0.7).max(200.0));
-            p.galley(c + vec2(-g.size().x / 2.0, 150.0 * unit), g, Color32::WHITE);
-            ctx.request_repaint_after(Duration::from_millis(50));
+            let mut job = egui::text::LayoutJob::simple(steps, theme::regular(20.0 * unit), Color32::from_white_alpha(215).gamma_multiply(a), (body.width() * 0.55).max(200.0));
+            job.halign = egui::Align::Center;
+            let g = p.layout_job(job);
+            let panel = Rect::from_center_size(body.center() + vec2(0.0, rise), vec2(g.size().x.max(420.0 * unit) + 112.0 * unit, 278.0 * unit + g.size().y));
+            p.rect_filled(panel, 28.0 * unit, Color32::from_rgba_unmultiplied(12, 10, 14, (205.0 * a) as u8));
+            p.rect_stroke(panel, 28.0 * unit, egui::Stroke::new(1.0, Color32::from_white_alpha((22.0 * a) as u8)), egui::StrokeKind::Inside);
+            let c = pos2(panel.center().x, panel.top() + 96.0 * unit);
+            let beat = ((ui.input(|i| i.time) * 1.6).sin() as f32 * 0.5 + 0.5) * 0.08;
+            p.circle_filled(c, 62.0 * unit * (1.0 + beat), theme::with_alpha(accent, 0.16 * a));
+            logo(&p, c, 92.0 * unit, a);
+            p.text(c + vec2(0.0, 104.0 * unit), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(38.0 * unit), Color32::WHITE.gamma_multiply(a));
+            p.galley(pos2(panel.center().x, c.y + 140.0 * unit), g, Color32::WHITE);
+            ctx.request_repaint();
         }
     }
     // The footer: who's connected, this TV's name and address, and the remote's keys.
+    gradient(&p, Rect::from_min_max(pos2(full.left(), full.bottom() - 170.0 * unit), full.max), Color32::TRANSPARENT, Color32::from_black_alpha(215));
     let fy = safe.bottom() - margin * 0.6 - footer_h / 2.0;
     let left_text = match (&app.tv.receiver_error, peers) {
         (Some(e), _) => crate::tr!("tv-busy", error = e.as_str()),
@@ -680,6 +720,41 @@ pub(super) fn screen(app: &mut App, ui: &mut Ui) {
         p.text(exit.center(), Align2::CENTER_CENTER, crate::tr!("tv-exit"), theme::semibold(14.0), Color32::WHITE);
         if r.clicked() {
             app.tv.receiver_setting = Some(false);
+        }
+    }
+}
+
+/// Square covers, close together in columns that fill the screen, every other column
+/// drifting up and the rest down, each at its own pace. `appear` fades and lifts them in.
+fn mosaic(ui: &Ui, screen: Rect, covers: &[(String, Rect)], appear: f32) {
+    let tile = (screen.height() / 6.4).max(32.0);
+    let gap = (tile * 0.035).round().max(2.0);
+    let step = tile + gap;
+    let cols = (screen.width() / step).ceil() as usize + 1;
+    // The columns centred, overflowing both sides alike.
+    let left = screen.center().x - cols as f32 * step / 2.0;
+    let rows = (screen.height() / step).ceil() as usize + 2;
+    let now = ui.input(|i| i.time) as f32;
+    let radius = tile * 0.05;
+    for c in 0..cols {
+        let dir = if c % 2 == 0 { 1.0 } else { -1.0 };
+        let speed = tile * (0.07 + 0.02 * (c % 3) as f32);
+        let shift = ((now * speed * dir + c as f32 * step * 0.37) % step + step) % step;
+        let fade = ease(f64::from(appear) * 1.6 - c as f64 * 0.04, 0.0, 1.0);
+        let enter = (1.0 - fade) * tile * 0.5;
+        let x = left + c as f32 * step;
+        for r in 0..rows {
+            let y = screen.top() - step + r as f32 * step + shift + enter;
+            let rect = Rect::from_min_size(pos2(x, y), vec2(tile, tile));
+            if !rect.intersects(screen) {
+                continue;
+            }
+            // Neighbours show other covers, as long as there are a dozen or so.
+            let i = c * 5 + r * 11;
+            ui.painter().rect_filled(rect, radius, tile_colour(i).gamma_multiply(fade));
+            if let Some((url, uv)) = covers.get(i % covers.len().max(1)) {
+                widgets::paint_remote(ui, url, rect, radius, *uv, Color32::WHITE.gamma_multiply(fade));
+            }
         }
     }
 }

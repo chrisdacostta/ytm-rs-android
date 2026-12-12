@@ -271,7 +271,6 @@ impl App {
     }
 
     /// These songs from `start`, `at` into it: a queue handed over from another device.
-    #[cfg(target_os = "android")]
     pub(super) fn play_list_at(&mut self, tracks: Vec<Track>, start: usize, at: Duration) {
         let played = self.queue.replace_keeping_shuffle(tracks, start, None);
         self.start_queue_at(played, at, Start::Usual);
@@ -279,10 +278,7 @@ impl App {
 
     /// A phone playing on a TV: the player bar is the TV's.
     pub(super) fn tv_linked(&self) -> bool {
-        #[cfg(target_os = "android")]
-        return self.tv.linked();
-        #[cfg(not(target_os = "android"))]
-        false
+        self.tv.linked()
     }
 
     /// Whatever was about to play doesn't: something else does.

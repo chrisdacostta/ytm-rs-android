@@ -47,11 +47,11 @@ mod social;
 mod headphones;
 #[cfg(target_os = "android")]
 mod home_panel;
+mod brand;
 #[cfg(target_os = "android")]
 mod welcome;
 #[cfg(target_os = "android")]
 mod update_sheet;
-#[cfg(target_os = "android")]
 mod tv;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
@@ -512,7 +512,6 @@ pub struct App {
     /// Answered in this run: a fresh install has nothing new to show.
     welcomed_now: bool,
     /// Play on a TV: this device as one, or a phone connected to one.
-    #[cfg(target_os = "android")]
     tv: tv::Tv,
     /// The versionCode whose "what's new" was seen.
     seen_version: Option<u64>,
@@ -1145,7 +1144,6 @@ impl App {
             // settings are saved); without an account, it's offered to them once too.
             welcomed: get("welcomed").is_some_and(|v| v == "1") || (get("high_quality").is_some() && logged_in),
             welcomed_now: false,
-            #[cfg(target_os = "android")]
             tv: tv::Tv::new(get("tv_mode").map(|v| v == "1")),
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
             social,
@@ -2044,7 +2042,6 @@ impl eframe::App for App {
         for a in std::mem::take(&mut self.actions) {
             self.apply(a);
         }
-        #[cfg(target_os = "android")]
         tv::tick(self, ctx);
         #[cfg(target_os = "android")]
         mobile::close_menus_on_tap_outside(ctx);
@@ -2242,9 +2239,9 @@ impl eframe::App for App {
         let accent = self.accent_color();
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
         // A TV shows what it plays, and nothing else: phones pick the music.
-        #[cfg(target_os = "android")]
         if self.tv.receiving() {
             tv::screen(self, ui);
+            dev_screenshot(&ctx, now);
             return;
         }
         #[cfg(target_os = "android")]
@@ -2691,7 +2688,6 @@ impl eframe::App for App {
         storage.set_string("headphone_profiles_on", b(self.headphones.on));
         storage.set_string("headphone_profiles", self.headphones.profiles_json());
         storage.set_string("welcomed", b(self.welcomed));
-        #[cfg(target_os = "android")]
         if let Some(on) = self.tv.receiver_setting {
             storage.set_string("tv_mode", b(on));
         }
