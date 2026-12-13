@@ -1,8 +1,10 @@
 //! Friends (beta): a profile, following people, a feed of what they played and shared,
 //! hearts, and songs or playlists sent to a friend. The server is a Supabase project
 //! whose tables nobody reaches directly: the app calls its `social_*` functions with
-//! a secret made on this phone (kept in `social-secret` in the data folder), and the
-//! server finds the profile from it. The key below is the project's public one.
+//! a secret made on this device (kept in `social-secret` in the data folder), and the
+//! server finds the profile from it. One profile can be on several devices: a new one
+//! joins with a code typed on a device that's already in, or by signing in with Google.
+//! The key below is the project's public one.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -13,6 +15,10 @@ use serde_json::{Value, json};
 const URL: &str = "https://skgyeytbwfdoisneuuir.supabase.co/rest/v1/rpc/";
 const KEY: &str = "sb_publishable_RCGuep7Zcj5tcCK9DP0NNg_JX9hTOwz";
 const SECRET_FILE: &str = "social-secret";
+/// The page that signs in with Google (the `google-login` edge function).
+const GOOGLE_LOGIN: &str = "https://skgyeytbwfdoisneuuir.supabase.co/functions/v1/google-login";
+/// How often a device waiting on a code or on Google asks how it went.
+const POLL: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Person {
@@ -41,6 +47,35 @@ pub struct Me {
     pub followers: i64,
     pub following: i64,
     pub unread: i64,
+    /// A Google account is tied to the profile.
+    #[serde(default)]
+    pub google: bool,
+}
+
+/// A device the profile is on.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Device {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    /// `phone`, `tv`, `computer`, or empty for one that hasn't said.
+    #[serde(default)]
+    pub platform: String,
+    /// When it was last used (Unix seconds).
+    pub seen: i64,
+    /// The device this app runs on.
+    pub this: bool,
+}
+
+/// Joining a profile from this device, while it's under way.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Joining {
+    /// Showing a code to type on a device that's already in.
+    Code { code: String, expired: bool },
+    /// Signing in with Google in the browser.
+    Google,
+    /// Google knows no profile yet: the one made next here is tied to it.
+    GoogleNew,
 }
 
 impl Me {
@@ -101,6 +136,12 @@ pub struct State {
     pub inbox: Vec<Message>,
     pub following: Vec<Person>,
     pub search: Vec<Person>,
+    pub devices: Vec<Device>,
+    pub joining: Option<Joining>,
+    /// A page to open in the browser (Google's sign-in), taken by the UI.
+    pub open_url: Option<String>,
+    /// `phone`, `tv` or `computer`, set by the UI, sent with the device's name.
+    pub platform: &'static str,
     /// Requests under way.
     pub busy: usize,
     /// The last thing that went wrong, for a line on the page.
@@ -206,11 +247,155 @@ impl Social {
             s.checked = true;
             s.me = serde_json::from_value(v).ok();
             if s.me.is_some() {
+                s.joining = None;
                 later(move || {
+                    this.hello();
                     this.load_feed();
                     this.load_inbox();
                     this.load_following();
+                    this.load_devices();
                 });
+            }
+        });
+    }
+
+    /// Tell the server this device's name and kind, and that it's in use.
+    fn hello(&self) {
+        let platform = self.state().platform;
+        self.call("social_hello", json!({ "p_name": device_name(), "p_platform": platform }), |_, _| {});
+    }
+
+    pub fn load_devices(&self) {
+        self.call("social_devices", json!({}), |s, v| s.devices = serde_json::from_value(v).unwrap_or_default());
+    }
+
+    /// Take another device off the profile.
+    pub fn remove_device(&self, id: &str) {
+        self.state().devices.retain(|d| d.id != id);
+        let this = self.clone();
+        self.call("social_device_remove", json!({ "p_device": id }), move |_, _| later(move || this.load_devices()));
+    }
+
+    /// On a device that's already in: let the device showing `code` in.
+    pub fn approve(&self, code: &str) {
+        let this = self.clone();
+        let code: String = code.chars().filter(char::is_ascii_digit).collect();
+        self.call("social_link_approve", json!({ "p_code": code }), move |s, v| match v.as_str() {
+            Some("linked") => {
+                s.done = Some(crate::tr!("social-device-added").to_owned());
+                later(move || this.load_devices());
+            }
+            Some("slow") => s.error = Some(crate::tr!("social-too-many").to_owned()),
+            _ => s.error = Some(crate::tr!("social-code-bad").to_owned()),
+        });
+    }
+
+    /// On a new device: a code to show, then ask every few seconds whether it was typed.
+    pub fn join_with_code(&self) {
+        let platform = self.state().platform;
+        let this = self.clone();
+        self.call("social_link_request", json!({ "p_name": device_name(), "p_platform": platform }), move |s, v| {
+            let Some(code) = v.as_str().map(str::to_owned) else { return };
+            s.joining = Some(Joining::Code { code: code.clone(), expired: false });
+            this.watch(move |this| {
+                let code = code.clone();
+                async move {
+                    let still = matches!(&this.state().joining, Some(Joining::Code { code: c, expired: false }) if *c == code);
+                    if !still {
+                        return true;
+                    }
+                    let answer = rpc("social_link_check", json!({ "p_secret": this.secret.as_str(), "p_code": code })).await;
+                    match answer.ok().as_ref().and_then(Value::as_str) {
+                        Some("linked") => {
+                            this.state().done = Some(crate::tr!("social-device-joined").to_owned());
+                            later(move || this.refresh());
+                            true
+                        }
+                        Some("expired") => {
+                            if let Some(Joining::Code { expired, .. }) = &mut this.state().joining {
+                                *expired = true;
+                            }
+                            true
+                        }
+                        _ => false,
+                    }
+                }
+            });
+        });
+    }
+
+    /// Sign in with Google in the browser, then ask every few seconds how it went. On a
+    /// device with a profile this ties the Google account to it; on a new one it brings
+    /// the profile with that Google account here.
+    pub fn google(&self) {
+        let this = self.clone();
+        let signed_in = self.state().me.is_some();
+        self.call("social_google_begin", json!({}), move |s, v| {
+            let Some(state) = v.as_str().map(str::to_owned) else { return };
+            s.open_url = Some(format!("{GOOGLE_LOGIN}?state={state}"));
+            if !signed_in {
+                s.joining = Some(Joining::Google);
+            }
+            let started = std::time::Instant::now();
+            this.watch(move |this| {
+                let state = state.clone();
+                async move {
+                    if !signed_in && this.state().joining != Some(Joining::Google) || started.elapsed().as_secs() > 15 * 60 {
+                        return true;
+                    }
+                    let answer = rpc("social_google_check", json!({ "p_secret": this.secret.as_str(), "p_state": state })).await;
+                    let mut s = this.state();
+                    match answer.ok().as_ref().and_then(Value::as_str) {
+                        Some("linked") => {
+                            s.done = Some(if signed_in { crate::tr!("social-google-added") } else { crate::tr!("social-device-joined") }.to_owned());
+                            drop(s);
+                            later(move || this.refresh());
+                            true
+                        }
+                        Some("unknown") => {
+                            s.joining = Some(Joining::GoogleNew);
+                            true
+                        }
+                        Some("error") => {
+                            s.joining = None;
+                            s.error = Some(crate::tr!("social-google-failed").to_owned());
+                            true
+                        }
+                        _ => false,
+                    }
+                }
+            });
+        });
+    }
+
+    /// Untie the Google account from the profile.
+    pub fn forget_google(&self) {
+        self.call("social_google_forget", json!({}), |s, v| {
+            if let Ok(me) = serde_json::from_value(v) {
+                s.me = Some(me);
+            }
+        });
+    }
+
+    pub fn stop_joining(&self) {
+        self.state().joining = None;
+    }
+
+    /// Run `step` every few seconds until it says it's done, waking the page each time.
+    fn watch<F, Fut>(&self, step: F)
+    where
+        F: Fn(Self) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = bool> + Send,
+    {
+        let this = self.clone();
+        runtime().spawn(async move {
+            loop {
+                tokio::time::sleep(POLL).await;
+                let done = step(this.clone()).await;
+                (this.wake)();
+                if done {
+                    break;
+                }
             }
         });
     }
@@ -220,7 +405,12 @@ impl Social {
         self.call("social_register", json!({ "p_handle": handle.trim().trim_start_matches('@').to_lowercase(), "p_name": name.trim() }), move |s, v| {
             s.checked = true;
             s.me = serde_json::from_value(v).ok();
-            later(move || this.load_feed());
+            s.joining = None;
+            later(move || {
+                this.hello();
+                this.load_feed();
+                this.load_devices();
+            });
         });
     }
 
@@ -346,8 +536,24 @@ impl Social {
     /// Delete the profile and all it posted, sent and followed, here and on the server.
     pub fn delete(&self) {
         self.call("social_delete", json!({}), |s, _| {
-            *s = State { checked: true, ..State::default() };
+            *s = State { checked: true, platform: s.platform, ..State::default() };
         });
+    }
+}
+
+/// What this device is called, for the list of devices.
+fn device_name() -> String {
+    #[cfg(target_os = "android")]
+    return crate::android::device_name();
+    #[cfg(not(target_os = "android"))]
+    {
+        let name = std::env::var("COMPUTERNAME")
+            .or_else(|_| std::env::var("HOSTNAME"))
+            .ok()
+            .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+            .map(|n| n.trim().to_owned())
+            .filter(|n| !n.is_empty());
+        name.unwrap_or_else(|| crate::tr!("social-device-computer").to_owned())
     }
 }
 
