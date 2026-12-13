@@ -45,7 +45,7 @@ const WORDMARK: &[u8] = include_bytes!("../../assets/brand/wordmark.png");
 const FULL_UV: Rect = Rect { min: egui::Pos2::ZERO, max: egui::pos2(1.0, 1.0) };
 
 /// A brand picture, decoded once; mipmapped so it stays smooth when drawn small.
-fn brand_texture(ctx: &egui::Context, name: &'static str, png: &[u8]) -> egui::TextureHandle {
+pub(super) fn brand_texture(ctx: &egui::Context, name: &'static str, png: &[u8]) -> egui::TextureHandle {
     let key = egui::Id::unique(("brand-texture", name));
     if let Some(tex) = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(key)) {
         return tex;

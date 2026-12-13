@@ -49,6 +49,7 @@ mod social_talk;
 mod headphones;
 mod home_panel;
 mod brand;
+mod intro;
 #[cfg(target_os = "android")]
 mod welcome;
 #[cfg(target_os = "android")]
@@ -523,6 +524,9 @@ pub struct App {
     tv: tv::Tv,
     /// The versionCode whose "what's new" was seen.
     seen_version: Option<u64>,
+    /// The flowplay tour: seen (or skipped), and where it is while open.
+    intro_seen: bool,
+    intro: Option<intro::Tour>,
     /// Friends: profile, feed and inbox (beta), its page's state, and what is being sent.
     social: crate::social::Social,
     social_view: social::View,
@@ -1158,6 +1162,8 @@ impl App {
             welcomed_now: false,
             tv: tv::Tv::new(get("tv_mode").map(|v| v == "1"), get("tv_id"), get("tv_account")),
             seen_version: get("seen_version_code").and_then(|v| v.parse().ok()),
+            intro_seen: get("flowplay_intro").is_some_and(|v| v == "1"),
+            intro: None,
             social,
             social_view: Default::default(),
             social_send: None,
@@ -2285,6 +2291,8 @@ impl eframe::App for App {
         tv::sheet(self, &ctx);
         social::send_sheet(self, &ctx);
         moments::sheet(self, &ctx);
+        // Over everything: the tour of the new flowplay.
+        intro::show(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("download-progress"), progress));
@@ -2729,6 +2737,7 @@ impl eframe::App for App {
         }
         storage.set_string("tv_id", self.tv.my_id.clone());
         storage.set_string("tv_account", self.tv.owner.clone().unwrap_or_default());
+        storage.set_string("flowplay_intro", b(self.intro_seen));
         storage.set_string("seen_version_code", self.seen_version.map(|v| v.to_string()).unwrap_or_default());
         storage.set_string("backup_stream", b(self.backup_stream));
         storage.set_string("local_network", b(self.local_network));

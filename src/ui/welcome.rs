@@ -25,6 +25,10 @@ pub(super) fn overlays(app: &mut App, ctx: &egui::Context) {
         return;
     }
     let Some(now) = crate::android::version_code() else { return };
+    // The flowplay tour is this update's news: the list waits for it.
+    if !app.intro_seen {
+        return;
+    }
     match app.seen_version {
         // Installed fresh, welcomed just now: nothing is new to them.
         None if app.welcomed_now => app.seen_version = Some(now),

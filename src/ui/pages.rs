@@ -4015,6 +4015,13 @@ fn settings_about(app: &mut App, ui: &mut Ui) {
             ui.ctx().copy_text(version);
             app.toast(tr!("settings-version-copied"));
         }
+        // The flowplay tour, to see it again.
+        divider(ui);
+        setting_row(ui, tr!("settings-intro"), Some(tr!("settings-intro-desc")), |ui| {
+            if pill(ui, tr!("settings-intro-show"), None, false).clicked() {
+                super::intro::open(app);
+            }
+        });
         // The phone's first-start welcome, to see it again.
         if PHONE {
             divider(ui);
