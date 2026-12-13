@@ -45,6 +45,24 @@ pub(super) fn open(app: &mut App, ctx: &egui::Context) {
     app.suggest_due = Some(ctx.input(|i| i.time));
 }
 
+/// Typed on a phone connected to the TV: the keyboard shows it as it's typed, and `go`
+/// searches it. The TV's own remote goes on working alongside.
+pub(super) fn typed(app: &mut App, ctx: &egui::Context, text: String, go: bool) {
+    app.search_text = text;
+    if go {
+        let q = app.search_text.trim().to_owned();
+        self::go(app, ctx, q);
+        return;
+    }
+    if !is_open(ctx) {
+        open(app, ctx);
+    }
+    changed(app, ctx);
+    if app.search_text.trim().is_empty() {
+        app.suggestions = Default::default();
+    }
+}
+
 pub(super) fn is_open(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(open_id())).unwrap_or(false)
 }
