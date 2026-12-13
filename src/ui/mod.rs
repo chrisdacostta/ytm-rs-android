@@ -57,6 +57,7 @@ mod welcome;
 mod update_sheet;
 mod dpad;
 mod tv;
+mod chat;
 mod moments;
 mod tv_bar;
 mod titlebar;
@@ -2016,6 +2017,7 @@ impl eframe::App for App {
         self.skip_segments(ctx, now);
         self.keep_looping(ctx);
         moments::keep(self);
+        chat::keep(self, ctx, now);
         hotkeys::poll(self, ctx, frame);
         // System media controls and taskbar buttons follow the player however it changed.
         let playing = self.playing() || self.buffering;

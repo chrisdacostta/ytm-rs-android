@@ -340,13 +340,39 @@ pub struct Thread {
     pub loaded: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct Message {
-    #[serde(flatten)]
-    pub item: Item,
+/// A message in a conversation: words, something to play, or both.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct ChatMessage {
+    pub id: i64,
+    /// I sent it.
+    pub mine: bool,
+    #[serde(default)]
+    pub body: Option<String>,
+    #[serde(default)]
+    pub item: Option<Item>,
     pub at: i64,
-    pub unread: bool,
-    pub from: Person,
+    /// The other person opened the conversation since it was sent.
+    #[serde(default)]
+    pub seen: bool,
+}
+
+/// A conversation in the list: who with, the last message, how many I haven't read.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Chat {
+    pub person: Person,
+    pub last: ChatMessage,
+    pub unread: i64,
+    /// One of us still follows the other, and neither blocked the other.
+    #[serde(default)]
+    pub can_talk: bool,
+}
+
+/// The conversation open, with whom, and its messages in order.
+#[derive(Clone, Debug, Default)]
+pub struct Conversation {
+    pub person: Person,
+    pub messages: Vec<ChatMessage>,
+    pub loaded: bool,
 }
 
 /// What the Friends page shows, filled in by the requests as they answer.
@@ -356,7 +382,12 @@ pub struct State {
     pub me: Option<Me>,
     pub checked: bool,
     pub feed: Vec<Post>,
-    pub inbox: Vec<Message>,
+    /// My conversations, the latest first.
+    pub chats: Vec<Chat>,
+    /// The conversation open.
+    pub conversation: Option<Conversation>,
+    /// The latest message from someone else in the list, to tell what's new by.
+    heard: Option<i64>,
     pub following: Vec<Person>,
     pub search: Vec<Person>,
     pub devices: Vec<Device>,
@@ -501,7 +532,7 @@ impl Social {
                 later(move || {
                     this.hello();
                     this.load_feed();
-                    this.load_inbox();
+                    this.load_chats();
                     this.load_following();
                     this.load_devices();
                     this.load_people();
@@ -739,13 +770,88 @@ impl Social {
         self.call("social_feed", json!({ "p_before": null }), |s, v| s.feed = serde_json::from_value(v).unwrap_or_default());
     }
 
-    pub fn load_inbox(&self) {
-        self.call("social_inbox", json!({}), |s, v| {
-            s.inbox = serde_json::from_value(v).unwrap_or_default();
-            if let Some(me) = &mut s.me {
-                me.unread = 0;
+    /// My conversations. A message from someone that wasn't there before, outside the
+    /// conversation open, is said in a toast.
+    pub fn load_chats(&self) {
+        self.call("social_chats", json!({}), |s, v| {
+            let chats: Vec<Chat> = serde_json::from_value(v).unwrap_or_default();
+            let newest = chats.iter().filter(|c| !c.last.mine && c.unread > 0).max_by_key(|c| c.last.id);
+            if let (Some(heard), Some(c)) = (s.heard, newest)
+                && c.last.id > heard
+                && s.conversation.as_ref().is_none_or(|o| o.person.id != c.person.id)
+            {
+                s.done = Some(format!("{}: {}", c.person.name, preview(&c.last)));
             }
+            let latest = chats.iter().filter(|c| !c.last.mine).map(|c| c.last.id).max().unwrap_or(0);
+            s.heard = Some(latest.max(s.heard.unwrap_or(0)));
+            s.chats = chats;
+            s.count_unread();
         });
+    }
+
+    /// Open a conversation with someone, and what they said is seen.
+    pub fn open_chat(&self, person: Person) {
+        let id = person.id.clone();
+        self.state().conversation = Some(Conversation { person, messages: Vec::new(), loaded: false });
+        self.load_chat(&id);
+    }
+
+    pub fn close_chat(&self) {
+        self.state().conversation = None;
+    }
+
+    /// The latest messages with `with`, which marks theirs as seen.
+    pub fn load_chat(&self, with: &str) {
+        let key = with.to_owned();
+        self.call("social_chat", json!({ "p_with": with, "p_before": null }), move |s, v| {
+            if let Some(c) = s.conversation.as_mut().filter(|c| c.person.id == key) {
+                c.messages = serde_json::from_value(v).unwrap_or_default();
+                c.loaded = true;
+            }
+            if let Some(c) = s.chats.iter_mut().find(|c| c.person.id == key) {
+                c.unread = 0;
+            }
+            s.count_unread();
+        });
+    }
+
+    /// Say something to someone: words, something to play, or both.
+    pub fn say(&self, to: &Person, body: &str, item: Option<&Item>) {
+        let this = self.clone();
+        let key = to.id.clone();
+        let args = json!({ "p_to": to.id, "p_body": body.trim(), "p_target_kind": item.map(|i| &i.target_kind),
+            "p_target_id": item.map(|i| &i.target_id), "p_title": item.map(|i| &i.title),
+            "p_subtitle": item.map(|i| &i.subtitle), "p_thumb": item.and_then(|i| i.thumb.as_ref()) });
+        self.call("social_say", args, move |s, v| {
+            if let (Some(c), Ok(m)) = (s.conversation.as_mut().filter(|c| c.person.id == key), serde_json::from_value::<ChatMessage>(v)) {
+                c.messages.push(m);
+            }
+            later(move || this.load_chats());
+        });
+    }
+
+    /// Take back something I said.
+    pub fn unsay(&self, message: i64) {
+        if let Some(c) = self.state().conversation.as_mut() {
+            c.messages.retain(|m| m.id != message);
+        }
+        let this = self.clone();
+        self.call("social_unsay", json!({ "p_message": message }), move |_, _| later(move || this.load_chats()));
+    }
+
+    /// A look for news: my conversations, and the one open if it's on screen.
+    pub fn poll(&self, conversation_shown: bool) {
+        let open = {
+            let s = self.state();
+            if s.me.is_none() {
+                return;
+            }
+            s.conversation.as_ref().filter(|_| conversation_shown).map(|c| c.person.id.clone())
+        };
+        self.load_chats();
+        if let Some(id) = open {
+            self.load_chat(&id);
+        }
     }
 
     pub fn load_following(&self) {
@@ -954,9 +1060,11 @@ impl Social {
     /// Send a song, playlist or album to someone followed.
     pub fn send(&self, to: &Person, item: &Item) {
         let name = to.name.clone();
-        self.call("social_send", json!({ "p_to": to.id, "p_target_kind": item.target_kind, "p_target_id": item.target_id,
-            "p_title": item.title, "p_subtitle": item.subtitle, "p_thumb": item.thumb, "p_note": item.note }), move |s, _| {
+        let this = self.clone();
+        self.call("social_say", json!({ "p_to": to.id, "p_body": item.note.as_deref().unwrap_or(""), "p_target_kind": item.target_kind,
+            "p_target_id": item.target_id, "p_title": item.title, "p_subtitle": item.subtitle, "p_thumb": item.thumb }), move |s, _| {
             s.done = Some(crate::tr!("social-sent", name = name.as_str()));
+            later(move || this.load_chats());
         });
     }
 
@@ -1048,7 +1156,25 @@ fn device_name() -> String {
     }
 }
 
-/// The server's refusals, as the person would say them.
+impl State {
+    /// Unread messages, from the conversations.
+    fn count_unread(&mut self) {
+        let unread = self.chats.iter().map(|c| c.unread).sum();
+        if let Some(me) = &mut self.me {
+            me.unread = unread;
+        }
+    }
+}
+
+/// A message in a line: its words, or what it sent to play.
+pub fn preview(m: &ChatMessage) -> String {
+    match (&m.body, &m.item) {
+        (Some(b), _) => b.clone(),
+        (None, Some(i)) => format!("♪ {}", i.title),
+        (None, None) => String::new(),
+    }
+}
+
 /// `f` on a post's reactions wherever it shows: the feed, the profile open, the thread.
 fn each_post(s: &mut State, id: i64, mut f: impl FnMut(&mut Reacts)) {
     for p in s.feed.iter_mut().filter(|p| p.id == id) {
@@ -1062,11 +1188,14 @@ fn each_post(s: &mut State, id: i64, mut f: impl FnMut(&mut Reacts)) {
     }
 }
 
+/// The server's refusals, as the person would say them.
 fn friendly(e: &str) -> String {
     if e.contains("accounts_handle_key") || e.contains("duplicate key") {
         crate::tr!("social-handle-taken").to_owned()
     } else if e.contains("accounts_handle_check") {
         crate::tr!("social-handle-rules").to_owned()
+    } else if e.contains("cannot talk") {
+        crate::tr!("chat-cannot-talk").to_owned()
     } else if e.contains("too many") {
         crate::tr!("social-too-many").to_owned()
     } else {
