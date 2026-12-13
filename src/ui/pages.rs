@@ -46,6 +46,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
         area = area.vertical_scroll_offset(y);
     }
     let out = area.show(ui, |ui| {
+        let mark = super::dpad::mark(ui);
         let right = if super::phone_portrait(ui.ctx().content_rect()) { 12.0 } else { 20.0 };
         ui.set_max_width((ui.available_width() - right).max(0.0));
         ui.add_space(18.0 * (1.0 - t) + insets[0]);
@@ -65,7 +66,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Social => super::social::page(app, ui),
         }
         ui.add_space(40.0 + insets[1]);
-        super::dpad::reveal(ui, Some(egui::Align::Center));
+        super::dpad::reveal(ui, mark, Some(egui::Align::Center));
     });
     app.page_scrolled = out.state.clamped_offset().y;
     selection_bar(app, ui.ctx(), &page, out.inner_rect);
@@ -207,8 +208,10 @@ fn release_card_row(ui: &mut Ui, id: &str, title: &str, cards: &[Card], acts: &m
     let g = arrive::group(ui, id);
     let (l, r) = arrive::item(ui, g, 0, 10.0, |ui| shelf_header(ui, title, None, None, Some(shelf_arrows(ui, id, more))));
     let nudge = r as i32 - l as i32;
-    h_scroll(ui, id, nudge, cards.len(), CARD, 18.0, |ui| {
-        ui.spacing_mut().item_spacing.x = 18.0;
+    // Further apart on a TV, where the highlight frames one.
+    let gap = if super::dpad::on(ui.ctx()) { 26.0 } else { 18.0 };
+    h_scroll(ui, id, nudge, cards.len(), CARD, gap, |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
         for (i, c) in cards.iter().enumerate() {
             arrive::item(ui, g, 1 + i, 16.0, |ui| card(ui, c, CARD, false, None, acts));
         }
@@ -620,8 +623,10 @@ fn cards_shelf(ui: &mut Ui, liked: &HashSet<String>, acts: &mut Vec<Action>, id:
     let g = arrive::group(ui, id);
     let (l, r) = arrive::item(ui, g, 0, 10.0, |ui| shelf_header(ui, title, strap, thumb, Some(shelf_arrows(ui, id, false))));
     let nudge = r as i32 - l as i32;
-    h_scroll(ui, id, nudge, cards.len(), CARD, 18.0, |ui| {
-        ui.spacing_mut().item_spacing.x = 18.0;
+    // Further apart on a TV, where the highlight frames one.
+    let gap = if super::dpad::on(ui.ctx()) { 26.0 } else { 18.0 };
+    h_scroll(ui, id, nudge, cards.len(), CARD, gap, |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
         for (i, c) in cards.iter().enumerate() {
             let is_liked = matches!(&c.target, Target::Song(t) if liked.contains(&t.id));
             arrive::item(ui, g, 1 + i, 16.0, |ui| card(ui, c, CARD, is_liked, None, acts));
@@ -2288,6 +2293,7 @@ fn settings_body(app: &mut App, ui: &mut Ui, rect: Rect) {
     let mut column = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
     column.set_clip_rect(rect.intersect(ui.clip_rect()));
     area.show_viewport(&mut column, |ui, viewport| {
+        let mark = super::dpad::mark(ui);
         let w = ui.available_width();
         let col = (w - 48.0).clamp(0.0, SETTINGS_COLUMN);
         let side = ((w - col) / 2.0).min(127.0) as i8;
@@ -2308,7 +2314,7 @@ fn settings_body(app: &mut App, ui: &mut Ui, rect: Rect) {
             }
             ui.add_space(32.0);
         });
-        super::dpad::reveal(ui, Some(egui::Align::Center));
+        super::dpad::reveal(ui, mark, Some(egui::Align::Center));
         // A search's results follow what's typed.
         if !filtering() {
             // The space the room's own spacing takes counts too: a short page doesn't scroll.

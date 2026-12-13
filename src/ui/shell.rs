@@ -688,6 +688,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         }
         // No taller than the room left, however low the window.
         super::vertical_scroll().id_salt("sidebar-pl").auto_shrink(false).min_scrolled_height(0.0).scroll_bar_visibility(bars).show(ui, |ui| {
+            let mark = super::dpad::mark(ui);
             // Last launch's list until the library arrives.
             let Some(playlists) = app.library.as_ref().map(|l| &l.playlists).or(app.sidebar_cache.as_ref()) else {
                 // The spinner animates every frame: give up on a request that never answered.
@@ -784,7 +785,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
                 Some((playlist_id, t)) => app.add_to_playlist(playlist_id, &[t], crate::ytm::Duplicates::Ask),
                 None => {}
             }
-            super::dpad::reveal(ui, None);
+            super::dpad::reveal(ui, mark, None);
         });
     });
     let mut restart = false;
@@ -2681,6 +2682,7 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
     }
     ui.data_mut(|d| d.insert_temp(egui::Id::unique("in-queue"), differs));
     area.show(ui, |ui| {
+        let mark = super::dpad::mark(ui);
         let accent = app.accent_color();
         let (queue_state, liked, acts, has_current, drag) = (&app.queue, &app.liked, &mut app.actions, app.queue.index.is_some(), &mut app.row_drag);
         let queue = &queue_state.entries;
@@ -2717,7 +2719,7 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
         if movable && let Some((gap, track)) = row_drag::receive(ui, drag, list, rows) {
             acts.push(Action::QueueInsert { gap, track });
         }
-        super::dpad::reveal(ui, Some(egui::Align::Center));
+        super::dpad::reveal(ui, mark, Some(egui::Align::Center));
     });
     ui.data_mut(|d| d.insert_temp(egui::Id::unique("in-queue"), false));
 }

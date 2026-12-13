@@ -71,6 +71,11 @@ final class MusicSearchDialog extends Dialog {
         int fill = light ? 0xffebebeb : 0xff282828;
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
+        // TVs may crop their edges: keep 5% clear, as Android TV's guidelines ask.
+        android.app.UiModeManager mode = (android.app.UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
+        if (mode != null && mode.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) {
+            column.setPadding(dp(48), dp(27), dp(48), dp(27));
+        }
         column.setBackgroundColor(background);
 
         LinearLayout toolbar = new LinearLayout(context);

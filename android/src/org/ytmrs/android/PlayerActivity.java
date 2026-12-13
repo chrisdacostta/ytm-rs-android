@@ -28,6 +28,7 @@ import android.webkit.WebResourceResponse;
 import android.os.Bundle;
 import android.os.Build;
 import android.view.Display;
+import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.graphics.Insets;
@@ -80,6 +81,16 @@ public final class PlayerActivity extends NativeActivity {
     private native void findSuggestions(long revision, String query);
     private native boolean sendBackToPlayer();
     private native void safeAreaChanged(int left, int top, int right, int bottom);
+    private native void menuKey();
+
+    // A TV remote's menu key (≡): the highlighted song's or card's menu.
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && isTelevision()) {
+            if (event.getAction() == KeyEvent.ACTION_UP) menuKey();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     @Override protected void onCreate(Bundle state) {
         if (state != null && state.getString("exportPath") != null) {
