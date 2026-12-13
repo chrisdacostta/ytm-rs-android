@@ -29,6 +29,7 @@ mod lyric_prefs;
 mod mini;
 mod notes;
 mod presence;
+mod profiles;
 mod nowplaying;
 mod offline_playlists;
 mod pace;

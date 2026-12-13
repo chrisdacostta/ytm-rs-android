@@ -197,3 +197,16 @@ tv-account-sent = Signing the TV in…
 ## "Play X" from a voice assistant.
 voice-playing = Playing { $name }
 voice-nothing = Nothing found for “{ $query }”
+
+## TV profiles: "Who's listening?"
+tv-profiles-title = Who's listening?
+tv-profiles-remove = Pick a profile to remove
+tv-profiles-manage = Manage profiles
+tv-profiles-done = Done
+tv-profile-guest = Guest
+tv-profile-add = Add profile
+tv-profile-new = New profile
+tv-profile-switch = Switch profile
+tv-profile-removed = { $name } removed
+tv-profile-signing-in = Signing in…
+tv-profile-hint = Add a profile by signing in here, or from a phone: Play on TV › Use my account on the TV

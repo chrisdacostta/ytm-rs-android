@@ -605,6 +605,14 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     };
     nav(ui, icon::USER, &friends_label, Page::Social, p == Page::Social, &mut go_to);
     nav(ui, icon::CROWN, crate::tr!("stats-title"), Page::Stats, p == Page::Stats, &mut go_to);
+    // On the TV: back to "Who's listening?".
+    if app.tv.receiving() {
+        let mut switch = None;
+        nav(ui, icon::USERS, crate::tr!("tv-profile-switch"), Page::Home, false, &mut switch);
+        if switch.is_some() {
+            super::profiles::open(app, ui.ctx());
+        }
+    }
 
     ui.add_space(14.0);
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
