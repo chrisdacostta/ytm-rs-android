@@ -337,3 +337,13 @@ chat-send = Enviar
 chat-send-playing = Enviar o que está a tocar: { $title }
 chat-message = Mensagem
 chat-cannot-talk = Podes conversar com quem te segue ou com quem segues.
+
+## Searching on a TV: the keyboard on screen.
+tv-search-hint = Pesquisar músicas, artistas e álbuns
+tv-search-space = Espaço
+tv-search-erase = Apagar
+tv-search-clear = Limpar
+tv-search-go = Pesquisar
+tv-search-suggestions = Sugestões
+tv-search-start = Escreva com as setas e o OK do comando.
+tv-search-enter = Carregue em Pesquisar para ver os resultados.
