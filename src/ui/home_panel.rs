@@ -12,6 +12,7 @@ const GAP: f32 = 10.0;
 
 pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     let accent = app.accent_color();
+    #[cfg(target_os = "android")]
     update_banner(ui, accent);
     greeting(app, ui);
     pick_up(app, ui, accent);
@@ -23,6 +24,7 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui) {
 
 /// A newer version of the app, when there is one: a tap downloads it here, showing how
 /// far it got, then Android asks to install it over this one.
+#[cfg(target_os = "android")]
 fn update_banner(ui: &mut Ui, accent: Color32) {
     use crate::android::update::{self, Status};
     let ctx = ui.ctx().clone();

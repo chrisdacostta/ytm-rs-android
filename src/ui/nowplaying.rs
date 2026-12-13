@@ -87,7 +87,6 @@ pub fn overlay(app: &mut App, ctx: &egui::Context, now: f64) {
                     ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                 }
             }
-            #[cfg(target_os = "android")]
             if phone {
                 // The backdrop fills the whole display, under the status and navigation bars;
                 // the controls stay in the safe area.
@@ -118,7 +117,6 @@ pub fn overlay(app: &mut App, ctx: &egui::Context, now: f64) {
         });
 }
 
-#[cfg(target_os = "android")]
 fn phone_body(app: &mut App, ui: &mut Ui, now: f64) {
     use egui::Align2;
     use super::Repeat;
@@ -172,7 +170,7 @@ fn phone_body(app: &mut App, ui: &mut Ui, now: f64) {
                 app.glow = None;
                 app.restore_art();
             }
-            let side = (stage.width() - 12.0).min(stage.height() - 6.0).min(460.0).max(1.0);
+            let side = (stage.width() - 12.0).min(stage.height() - 6.0).clamp(1.0, 460.0);
             let padding = ((stage.height() - side) * 0.42).clamp(0.0, 76.0);
             let art = Rect::from_min_size(pos2(cx - side / 2.0, stage.top() + padding), Vec2::splat(side));
             let cover = &app.look().cover;
@@ -280,7 +278,6 @@ fn phone_body(app: &mut App, ui: &mut Ui, now: f64) {
     }
 }
 
-#[cfg(target_os = "android")]
 fn phone_icon(ui: &mut Ui, hit: Rect, glyph: char, label: &str, active: bool, fill: Option<Color32>) -> bool {
     let response = named(ui.interact(hit, ui.scope_id().with(("phone-control", label)), Sense::click()), label);
     let mut color = if active { theme::text() } else { theme::text_dim() };
