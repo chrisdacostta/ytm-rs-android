@@ -2074,11 +2074,12 @@ pub fn h_scroll<R>(ui: &mut Ui, id: &str, nudge: i32, count: usize, item_width: 
         }
     }
     let out = area.show(ui, |ui| {
+        let mark = super::dpad::mark(ui);
         let inner = ui.horizontal_top(|ui| {
             ui.set_min_width(content_width);
             add(ui)
         }).inner;
-        super::dpad::reveal(ui, None);
+        super::dpad::reveal(ui, mark, None);
         inner
     });
     ui.ctx().data_mut(|d| {

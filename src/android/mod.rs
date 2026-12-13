@@ -22,6 +22,26 @@ static EVENT_LOOP_WAKE: Mutex<Option<EventLoopWake>> = Mutex::new(None);
 static SEARCH_BACKEND: Mutex<Option<crate::backend::Backend>> = Mutex::new(None);
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static SAFE_AREA_PX: Mutex<[i32; 4]> = Mutex::new([0; 4]);
+/// On a TV, in the app: kept clear of the edges, which TVs may crop (overscan).
+static OVERSCAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The remote's menu key was pressed, since the UI last looked.
+static MENU_KEY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Keep the app clear of a TV's edges: the margin Android TV's guidelines give its apps,
+/// 5% of the screen on each side.
+pub fn set_overscan(on: bool) {
+    OVERSCAN.store(on, Ordering::Relaxed);
+}
+
+pub fn take_menu_key() -> bool {
+    MENU_KEY.swap(false, Ordering::Relaxed)
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_org_ytmrs_android_PlayerActivity_menuKey(_: JNIEnv<'_>, _: JObject<'_>) {
+    MENU_KEY.store(true, Ordering::Relaxed);
+    wake();
+}
 static BACK_REQUESTS: AtomicUsize = AtomicUsize::new(0);
 static REQUEST_ID: AtomicI64 = AtomicI64::new(1);
 type RequestSender = crossbeam_channel::Sender<Option<String>>;
@@ -342,7 +362,15 @@ pub fn apply_safe_area(ctx: &egui::Context, raw: &mut egui::RawInput) {
     };
     let scale = native_scale * ctx.zoom_factor();
     if scale.is_finite() && scale > 0.0 {
-        let [left, top, right, bottom] = SAFE_AREA_PX.lock().unwrap().map(|px| px as f32 / scale);
+        let mut px = SAFE_AREA_PX.lock().unwrap().map(|px| px as f32);
+        if OVERSCAN.load(Ordering::Relaxed)
+            && let Some(screen) = raw.screen_rect
+        {
+            let (w, h) = (screen.width() * native_scale, screen.height() * native_scale);
+            let (side, edge) = (w * 0.05, h * 0.05);
+            px = [px[0].max(side), px[1].max(edge), px[2].max(side), px[3].max(edge)];
+        }
+        let [left, top, right, bottom] = px.map(|px| px / scale);
         raw.safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 { left, top, right, bottom }));
     }
 }

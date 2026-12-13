@@ -40,6 +40,12 @@ fn memo_id() -> Id {
 /// The remote is how this app is used (on a TV): set every frame.
 pub(super) fn set_on(ctx: &Context, on: bool) {
     ctx.data_mut(|d| d.insert_temp(on_id(), on));
+    // No tooltips: the pointer rests on what's highlighted, which would show one each time
+    // (a TV isn't run by a mouse, and "Refresh (F5)" means nothing there).
+    let delay = if on { f32::INFINITY } else { 0.5 };
+    if ctx.global_style().interaction.tooltip_delay != delay {
+        ctx.all_styles_mut(|s| s.interaction.tooltip_delay = delay);
+    }
 }
 
 pub(super) fn on(ctx: &Context) -> bool {
@@ -85,14 +91,27 @@ fn candidates(ctx: &Context) -> Vec<WidgetRect> {
     if let Some(layer) = trap {
         all.retain(|w| w.layer_id == layer);
     }
-    leaves(all)
+    stops(all, screen.width())
 }
 
-/// Only the controls with no others inside them: a bar that opens now playing when its
-/// empty part is clicked would otherwise stand in front of the buttons on it.
-fn leaves(all: Vec<WidgetRect>) -> Vec<WidgetRect> {
-    let holds = |outer: &WidgetRect| all.iter().any(|w| w.id != outer.id && w.layer_id == outer.layer_id && outer.rect.contains_rect(w.rect) && w.rect.area() < outer.rect.area() * 0.8);
-    all.iter().filter(|w| !holds(w)).copied().collect()
+/// Where the highlight stops, among controls inside others. A card or a song's row is
+/// one stop, as on a TV app: OK plays or opens it, and the remote's menu key opens its
+/// menu (its ⋮). A bar across the whole screen (the player's) gives way to the buttons on
+/// it, which would otherwise be out of reach.
+fn stops(all: Vec<WidgetRect>, screen_width: f32) -> Vec<WidgetRect> {
+    let inside = |outer: &WidgetRect, w: &WidgetRect| {
+        w.id != outer.id && w.layer_id == outer.layer_id && outer.rect.contains_rect(w.rect) && w.rect.area() < outer.rect.area() * 0.8
+    };
+    let bar = |w: &WidgetRect| w.rect.width() >= screen_width * 0.9;
+    all.iter()
+        .filter(|w| {
+            let holds = all.iter().any(|c| inside(w, c));
+            // In a card or row: that's the stop, not this.
+            let held = all.iter().any(|o| !bar(o) && inside(o, w));
+            !(held || holds && bar(w))
+        })
+        .copied()
+        .collect()
 }
 
 /// The gap from `a` to `b` going `dir`, and how far off to the side `b` is: `None` when
@@ -208,27 +227,55 @@ pub(super) fn input(ctx: &Context, raw: &mut RawInput) {
             raw.events.push(Event::PointerMoved(at));
             memo.pointer = Some(at);
         }
+        // The remote's menu key: what's highlighted opens its menu, as a right-click does.
+        if menu_key() {
+            for pressed in [true, false] {
+                raw.events.push(Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE });
+            }
+        }
     }
     ctx.data_mut(|d| d.insert_temp(memo_id(), memo));
 }
 
+fn menu_key() -> bool {
+    #[cfg(target_os = "android")]
+    return crate::android::take_menu_key();
+    #[cfg(not(target_os = "android"))]
+    false
+}
+
+/// At the top of a list that scrolls, before what's in it: where its controls start, for
+/// [`reveal`].
+pub(super) fn mark(ui: &Ui) -> usize {
+    ui.ctx().viewport(|v| v.this_pass.widgets.get_layer(ui.layer_id()).count())
+}
+
 /// Inside a list that scrolls, once what's in it is laid out: scroll the highlighted
-/// control into view, if it's in this list. `align` centres it (a page's rows), or `None`
-/// just brings it in (a shelf's cards).
-pub(super) fn reveal(ui: &Ui, align: Option<Align>) {
+/// control into view, if it's in this list: drawn since `mark`. (Where it is says nothing:
+/// scrolled down, the list's content reaches up past the search box over it, and scrolling
+/// to that box would scroll on and on.) `align` centres it (a page's rows), or `None` just
+/// brings it in (a shelf's cards).
+pub(super) fn reveal(ui: &Ui, mark: usize, align: Option<Align>) {
     let ctx = ui.ctx();
     if !on(ctx) {
         return;
     }
     let Some(id) = ctx.memory(|m| m.focused()) else { return };
-    let Some(w) = ctx.viewport(|v| v.this_pass.widgets.get(id).copied()) else { return };
-    if w.layer_id == ui.layer_id() && ui.min_rect().contains(w.rect.center()) {
+    let found = ctx.viewport(|v| {
+        let w = v.this_pass.widgets.get(id).copied()?;
+        let (layer, at) = v.this_pass.widgets.order(id)?;
+        let end = v.this_pass.widgets.get_layer(layer).count();
+        (layer == ui.layer_id() && (mark..end).contains(&at)).then_some(w)
+    });
+    if let Some(w) = found {
         ui.scroll_to_rect(w.rect.expand(12.0), align);
     }
 }
 
-/// After the frame's widgets: a ring around what's highlighted, over everything.
-pub(super) fn ring(ctx: &Context, color: egui::Color32) {
+/// After the frame's widgets: what's highlighted stands out over everything, as TV apps
+/// show it: a white frame with a dark halo round it, and a light wash over small
+/// controls (an icon button lights up instead of getting a ring round it).
+pub(super) fn ring(ctx: &Context) {
     if !on(ctx) {
         return;
     }
@@ -239,8 +286,17 @@ pub(super) fn ring(ctx: &Context, color: egui::Color32) {
         return;
     }
     let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("dpad-ring")));
-    let radius = (r.height().min(r.width()) * 0.5).min(12.0) + 3.0;
-    painter.rect_stroke(r.expand(3.0), radius, Stroke::new(3.0, color), egui::StrokeKind::Outside);
+    let small = r.width().max(r.height()) <= 64.0;
+    let frame = r.expand(if small { 4.0 } else { 5.0 });
+    // Rounded like a card, or a pill for a short control; never a circle.
+    let radius = if frame.height() <= 56.0 { (frame.height() * 0.5).min(14.0) } else { 12.0 };
+    // A dark halo outside the white, so it reads on light covers too (a shadow drawn here,
+    // over the page, would darken what it frames).
+    for (spread, alpha) in [(9.0, 30), (6.0, 60), (3.0, 110)] {
+        painter.rect_stroke(frame.expand(spread - 3.0), radius + spread - 3.0, Stroke::new(3.0, egui::Color32::from_black_alpha(alpha)), egui::StrokeKind::Outside);
+    }
+    let wash = if small { 46 } else { 14 };
+    painter.rect(frame, radius, egui::Color32::from_white_alpha(wash), Stroke::new(3.0, egui::Color32::WHITE), egui::StrokeKind::Inside);
 }
 
 #[cfg(test)]
@@ -277,8 +333,19 @@ mod tests {
         let mut p = page();
         p.push(w(20, 0.0, 300.0, 600.0, 60.0));
         p.push(w(21, 280.0, 310.0, 40.0, 40.0));
-        let ids: Vec<Id> = leaves(p).iter().map(|w| w.id).collect();
+        let ids: Vec<Id> = stops(p, 600.0).iter().map(|w| w.id).collect();
         assert!(ids.contains(&Id::unique(21u64)) && !ids.contains(&Id::unique(20u64)));
+    }
+
+    #[test]
+    fn a_card_is_one_stop_not_its_buttons() {
+        let mut p = page();
+        // A ⋮ and a ▶ on the second card.
+        p.push(w(30, 280.0, 180.0, 24.0, 24.0));
+        p.push(w(31, 200.0, 100.0, 40.0, 40.0));
+        let ids: Vec<Id> = stops(p, 600.0).iter().map(|w| w.id).collect();
+        assert!(ids.contains(&Id::unique(11u64)));
+        assert!(!ids.contains(&Id::unique(30u64)) && !ids.contains(&Id::unique(31u64)));
     }
 
     #[test]
