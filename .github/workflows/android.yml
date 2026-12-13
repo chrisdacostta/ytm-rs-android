@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  YTM_APP_ID: com.ytmrs.music
+  YTM_APP_ID: com.flowplay.app
   NDK_VERSION: 28.2.13676358
   BUILD_TOOLS: 35.0.1
 
@@ -102,12 +102,12 @@ jobs:
           ANDROID_KEYSTORE_PASS: env:KS_PASS
         run: |
           chmod +x android/build-apk.sh
-          android/build-apk.sh "dist/ytm-rs-${{ steps.version.outputs.name }}.apk"
+          android/build-apk.sh "dist/flowplay-${{ steps.version.outputs.name }}.apk"
           ls -lh dist/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ytm-rs-android-${{ steps.version.outputs.name }}
+          name: flowplay-android-${{ steps.version.outputs.name }}
           path: dist/*.apk
           retention-days: 30
 
@@ -120,10 +120,13 @@ jobs:
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then
             tag="android-build-${GITHUB_RUN_NUMBER}"
           fi
-          # Also under a fixed name, so .../releases/latest/download/ytm-rs-android.apk always works.
-          cp dist/ytm-rs-*.apk dist/ytm-rs-android.apk
-          gh release create "$tag" dist/*.apk --target "$GITHUB_SHA" --latest \
-            --title "ytm-rs Android ${{ steps.version.outputs.name }}" \
-            --notes "APK do ytm-rs para Android (celulares arm64 e x86_64, e TVs como o Fire TV Stick; Android 8+). Mesmo código Rust da versão de PC. Baixe o .apk abaixo, abra no celular e permita instalar de fontes desconhecidas.
+          # The newest build also under fixed names, so .../releases/latest/download/flowplay.apk
+          # always works. ytm-rs-android.apk is the name the site and older installs used.
+          # The three are the same file, so whichever .apk the in-app updater takes is right.
+          cp dist/flowplay-*.apk dist/flowplay.apk
+          cp dist/flowplay-*.apk dist/ytm-rs-android.apk
+          gh release create "$tag" dist/flowplay-*.apk dist/flowplay.apk dist/ytm-rs-android.apk --target "$GITHUB_SHA" --latest \
+            --title "flowplay Android ${{ steps.version.outputs.name }}" \
+            --notes "flowplay para Android: celulares e TVs (Android TV, Google TV, Fire TV), Android 8 ou mais novo. Baixe o .apk abaixo, abra no aparelho e permita instalar apps desconhecidos.
 
           versionCode: ${{ steps.version.outputs.code }}"
