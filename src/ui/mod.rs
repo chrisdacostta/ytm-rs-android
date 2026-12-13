@@ -56,6 +56,7 @@ mod welcome;
 mod update_sheet;
 mod dpad;
 mod tv;
+mod tv_bar;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
 #[cfg(target_os = "macos")]
@@ -1921,6 +1922,10 @@ impl App {
     }
 
     fn bar_height(&self) -> f32 {
+        // A TV's bar is taller, and gone while nothing plays.
+        if self.tv.remote() {
+            return if self.current().is_some() { tv_bar::HEIGHT } else { 0.0 };
+        }
         let c = &self.look().chrome;
         if c.player_bar == crate::preset::PlayerBar::Floating { c.bar_height + c.bar_margin[1] } else { c.bar_height }
     }
@@ -2372,7 +2377,7 @@ impl eframe::App for App {
         });
         if !(self.fullscreen || phone && self.np_open) {
             let pages = theme::set_mode(&ctx, bar_light);
-            let floating = !phone && look.chrome.player_bar == crate::preset::PlayerBar::Floating;
+            let floating = !phone && !self.tv.remote() && look.chrome.player_bar == crate::preset::PlayerBar::Floating;
             let bar_alpha = app_style.bar_alpha.clamp(0.0, 1.0);
             let frame = if floating {
                 let [x, y] = look.chrome.bar_margin;
@@ -2409,14 +2414,16 @@ impl eframe::App for App {
                         }
                         return;
                     }
+                    let tv = self.tv.remote();
                     match over_np {
                         Some(layer) => {
                             let r = ui.max_rect();
                             let mut bar = ui.new_child(egui::UiBuilder::new().layer_id(layer).max_rect(r));
                             bar.painter().add(frame.paint(r));
                             bar_layer_state(&ctx, layer, r);
-                            shell::player_bar(self, &mut bar, now)
+                            if tv { tv_bar::bar(self, &mut bar) } else { shell::player_bar(self, &mut bar, now) }
                         }
+                        None if tv => tv_bar::bar(self, ui),
                         None => shell::player_bar(self, ui, now),
                     }
                 });

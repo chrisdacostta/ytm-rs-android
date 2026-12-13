@@ -780,6 +780,12 @@ fn mood_button(ui: &mut Ui, m: &crate::ytm::Mood, w: f32) -> egui::Response {
     }
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
     let radius = (crate::preset::active().chrome.radius * 0.5).clamp(6.0, 14.0) as u8;
+    // On a TV the tile the remote is on grows, over a shadow.
+    let f = widgets::tv_focus(ui, resp.id);
+    let rect = rect.expand2(vec2(w * 0.06, 72.0 * 0.06) * f);
+    if f > 0.0 {
+        widgets::soft_shadow(ui, rect.translate(vec2(0.0, 8.0)), f32::from(radius), 20.0, 0.5 * f);
+    }
     let p = ui.painter();
     let [_, r, g, b] = m.color.to_be_bytes();
     // Its colour, darkened enough for white text on the light ones, and lit on hover.

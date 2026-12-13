@@ -453,10 +453,22 @@ pub fn loader(ui: &mut Ui) {
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
 }
 
+/// On a TV: how far `id` has grown into the remote's highlight (0 to 1, eased), for a
+/// control that shows it itself by growing, as streaming apps do. It tells
+/// `dpad::ring` to leave it alone.
+pub fn tv_focus(ui: &Ui, id: egui::Id) -> f32 {
+    let on = super::dpad::highlighted(ui.ctx(), id);
+    if on {
+        super::dpad::draws_own(ui.ctx(), id);
+    }
+    theme::anim_bool(ui.ctx(), id.with("tv"), on, 0.16)
+}
+
 /// The theme's ring on what has keyboard focus.
 pub fn focus_ring(ui: &Ui, resp: &Response, rect: Rect, radius: f32) {
     let Some(f) = crate::preset::active().app.controls.focus.as_ref() else { return };
-    if !resp.has_focus() {
+    // On a TV the remote's highlight is a fill (`dpad::ring`), never an outline.
+    if !resp.has_focus() || super::dpad::on(ui.ctx()) {
         return;
     }
     let accent = ui.ctx().data(|d| d.get_temp::<Color32>(egui::Id::unique("accent"))).unwrap_or(theme::RED);
@@ -864,9 +876,17 @@ pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, a
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), pointer_on(&resp), 0.22);
     let look = &crate::preset::active().app;
     let cl = &look.card_look;
+    // On a TV, the card the remote is on grows and lifts, as streaming apps show it,
+    // instead of an outline round it.
+    let tv = super::dpad::highlighted(ui.ctx(), resp.id);
+    let f = tv_focus(ui, resp.id);
     // The whole picture lifting on hover, inside the space it's been given.
     let press = if resp.is_pointer_button_down_on() { look.controls.press_cards } else { 1.0 };
-    let img = Rect::from_center_size(rect.min + Vec2::splat(width / 2.0) - vec2(0.0, cl.lift_px * h), Vec2::splat(width * (1.0 + (cl.hover_scale - 1.0) * h) * press));
+    let grow = (cl.hover_scale - 1.0) * h + 0.10 * f;
+    let img = Rect::from_center_size(rect.min + Vec2::splat(width / 2.0) - vec2(0.0, cl.lift_px * h + 6.0 * f), Vec2::splat(width * (1.0 + grow) * press));
+    if f > 0.0 {
+        soft_shadow(ui, img.translate(vec2(0.0, 10.0)), theme::card_radius(), 26.0, 0.55 * f);
+    }
     let radius = if c.round { width / 2.0 } else { theme::card_radius().min(width / 2.0) };
     if let Some([y, blur, a]) = cl.shadow.filter(|_| cl.shadow_rest || h > 0.0) {
         soft_shadow(ui, img.translate(vec2(0.0, y)), radius, blur, if cl.shadow_rest { a } else { a * h });
@@ -878,7 +898,7 @@ pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, a
         ui.painter().rect_stroke(rect, radius, egui::Stroke::new(1.0, theme::glass(look.card_stroke)), egui::StrokeKind::Inside);
     }
     paint_cover(ui, img, &c.thumbs, radius, 1.0 + cl.image_zoom * h * theme::hover_k());
-    if h > 0.0 && !c.round {
+    if h > 0.0 && !c.round && !tv {
         ui.painter().rect_filled(img, radius, theme::shade(cl.image_dim * h));
     }
     if let Target::Album(id) | Target::Playlist(id) = &c.target {
