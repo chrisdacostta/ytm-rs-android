@@ -11,7 +11,7 @@ use egui::Color32;
 use serde::Deserialize;
 
 /// Id of the app's own look, used when a saved theme no longer exists.
-pub const DEFAULT_ID: &str = "ytm-rs";
+pub const DEFAULT_ID: &str = "flowplay";
 
 // ------------------------------------------------------------------ background
 
@@ -1583,11 +1583,14 @@ pub struct Controls {
     pub focus: Option<FocusRing>,
     /// Interface motion overshoots slightly.
     pub spring: bool,
+    /// The main buttons (play, the Play pill) are filled with these colours, across, in place of
+    /// the accent: while the accent is the theme's own.
+    pub gradient: Vec<String>,
 }
 
 impl Default for Controls {
     fn default() -> Self {
-        Self { idle_alpha: 1.0, ghost_outline: 0.0, press_scale: 0.9, hover_scale: 1.0, arrow_hover: None, button_fill: 0.10, button_hover: 0.08, accent_primary: false, hover_border: 0.0, press_fill: 0.0, shadow: None, press_cards: 1.0, press_chips: 1.0, press_rows: 1.0, play_hover_scale: 1.05, focus: None, spring: false }
+        Self { idle_alpha: 1.0, ghost_outline: 0.0, press_scale: 0.9, hover_scale: 1.0, arrow_hover: None, button_fill: 0.10, button_hover: 0.08, accent_primary: false, hover_border: 0.0, press_fill: 0.0, shadow: None, press_cards: 1.0, press_chips: 1.0, press_rows: 1.0, play_hover_scale: 1.05, focus: None, spring: false, gradient: Vec::new() }
     }
 }
 
@@ -1993,6 +1996,8 @@ pub struct Preset {
     /// "cover" (sampled from the art), "system" (the Windows accent colour, else the
     /// cover's), or a fixed "#rrggbb".
     pub accent: String,
+    /// The fixed accent on light pages, where it differs ("#rrggbb"); it still darkens as far as reading needs.
+    pub accent_light: String,
     pub lyrics: LyricStyle,
     pub cover: CoverStyle,
     pub now_playing: NowPlayingStyle,
@@ -2010,6 +2015,7 @@ impl Default for Preset {
             source: String::new(),
             background: Background::default(),
             accent: "#ff0033".into(),
+            accent_light: String::new(),
             lyrics: LyricStyle::default(),
             cover: CoverStyle::default(),
             now_playing: NowPlayingStyle::default(),
@@ -2024,6 +2030,9 @@ impl Preset {
     pub fn accent(&self, from_cover: Color32) -> Color32 {
         if self.accent == "system" {
             return crate::theme::system_accent().unwrap_or(from_cover);
+        }
+        if crate::theme::light() && let Some(c) = hex(&self.accent_light) {
+            return c;
         }
         hex(&self.accent).unwrap_or(from_cover)
     }
@@ -2081,8 +2090,9 @@ pub fn all() -> &'static [Preset] {
             .collect();
         let rank = |p: &Preset| match p.id.as_str() {
             DEFAULT_ID => 0,
-            "classic" => 1,
-            _ => 2,
+            "ytm-rs" => 1,
+            "classic" => 2,
+            _ => 3,
         };
         v.sort_by_key(|p| (rank(p), p.name.to_lowercase()));
         v
@@ -2137,7 +2147,8 @@ mod tests {
         assert_eq!(all().len(), FILES.len());
         assert_eq!(get("nope").id, DEFAULT_ID);
         assert_eq!(all()[0].id, DEFAULT_ID);
-        assert_eq!(all()[1].id, "classic");
+        assert_eq!(all()[1].id, "ytm-rs");
+        assert_eq!(all()[2].id, "classic");
     }
 
     /// Every theme has a cover for its card in Settings.

@@ -558,6 +558,33 @@ pub fn contrast(bg: Color32) -> Color32 {
     if l > 150.0 { Color32::from_gray(20) } else { Color32::WHITE }
 }
 
+/// Fills `rect`, corners `radius`, with the accent: across the theme's gradient where it has one
+/// (the main buttons), `lighten` mixed towards white for a hover. Returns the colour for what's on it.
+pub fn accent_fill(painter: &egui::Painter, rect: Rect, radius: f32, accent: Color32, lighten: f32) -> Color32 {
+    let stops = painter.ctx().data(|d| d.get_temp::<std::sync::Arc<Vec<Color32>>>(egui::Id::unique("accent-gradient"))).unwrap_or_default();
+    if stops.len() < 2 {
+        painter.rect_filled(rect, radius, theme::lerp_color(accent, Color32::WHITE, lighten));
+        return theme::on_fill(accent);
+    }
+    // The shape is made white, anti-aliased edge and all, then each point takes its place's colour.
+    let mut points = Vec::new();
+    egui::epaint::tessellator::path::rounded_rectangle(&mut points, egui::epaint::RoundedRect::new(rect, radius));
+    let mut mesh = egui::epaint::Mesh::default();
+    let mut tess = egui::epaint::Tessellator::new(painter.ctx().pixels_per_point(), Default::default(), [1, 1], Vec::new());
+    tess.tessellate_shape(egui::Shape::convex_polygon(points, Color32::WHITE, egui::Stroke::NONE), &mut mesh);
+    let dir = vec2(1.0, 0.45);
+    let (lo, hi) = (rect.min.to_vec2().dot(dir), rect.max.to_vec2().dot(dir));
+    let last = stops.len() - 1;
+    for v in &mut mesh.vertices {
+        let x = ((v.pos.to_vec2().dot(dir) - lo) / (hi - lo).max(1.0)).clamp(0.0, 1.0) * last as f32;
+        let i = (x as usize).min(last - 1);
+        let c = theme::lerp_color(theme::lerp_color(stops[i], stops[i + 1], x - i as f32), Color32::WHITE, lighten);
+        v.color = c.gamma_multiply(f32::from(v.color.a()) / 255.0);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+    theme::on_fill(stops[0])
+}
+
 /// Rounded pill button. `primary` = white with dark text (YouTube Music's Play button).
 pub fn pill(ui: &mut Ui, label: &str, glyph: Option<char>, primary: bool) -> Response {
     pill_button(ui, label, glyph, primary, true, None, 18.0).0
@@ -594,7 +621,12 @@ fn pill_button(ui: &mut Ui, label: &str, glyph: Option<char>, primary: bool, lab
     if let Some([y, blur, a]) = c.shadow {
         soft_shadow(ui, r.translate(vec2(0.0, y)), 19.0, blur, a);
     }
-    ui.painter().rect_filled(r, 19.0, fill);
+    let fg = if primary && c.accent_primary {
+        accent_fill(ui.painter(), r, 19.0, accent, 0.12 * h)
+    } else {
+        ui.painter().rect_filled(r, 19.0, fill);
+        fg
+    };
     if c.press_fill > 0.0 && !primary && resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(r, 19.0, theme::glass(c.press_fill));
     }

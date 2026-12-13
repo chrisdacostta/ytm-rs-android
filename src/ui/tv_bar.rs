@@ -105,7 +105,7 @@ pub(super) fn bar(app: &mut App, ui: &mut Ui) {
     if button(ui, center.x + 2.0 * gap, rep_icon, 22.0, crate::tr!("ui-repeat"), rep_on) {
         app.queue.repeat = app.queue.repeat.next();
     }
-    // Play: a white disc, growing a little while the remote is on it.
+    // Play: a disc, growing a little while the remote is on it.
     let pr = Rect::from_center_size(center, Vec2::splat(60.0));
     let presp = named(ui.interact(pr, ui.scope_id().with("tv-play"), Sense::click()), if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") });
     let lit = widgets::tv_focus(ui, presp.id).max(theme::anim_bool(ui.ctx(), presp.id.with("h"), presp.hovered(), 0.15));
@@ -113,17 +113,22 @@ pub(super) fn bar(app: &mut App, ui: &mut Ui) {
     if lit > 0.0 {
         ui.painter().circle_filled(center, r + 10.0, theme::with_alpha(theme::text(), 0.10 * lit));
     }
-    let disc = if theme::light() { theme::text() } else { Color32::WHITE };
-    ui.painter().circle_filled(center, r, disc);
+    // A white disc, or the theme's accent (and its gradient) when its controls take it.
+    let glyph = if app.look().app.accent_controls || app.accent_controls {
+        widgets::accent_fill(ui.painter(), Rect::from_center_size(center, Vec2::splat(2.0 * r)), r, accent, 0.0)
+    } else {
+        ui.painter().circle_filled(center, r, if theme::light() { theme::text() } else { Color32::WHITE });
+        theme::on_text()
+    };
     if app.buffering {
         let a = ui.input(|i| i.time) as f32 * 6.0;
         let pts = (0..20).map(|i| center + vec2((a + i as f32 * 0.22).cos(), (a + i as f32 * 0.22).sin()) * 11.0).collect();
-        ui.painter().add(egui::Shape::Path(egui::epaint::PathShape::line(pts, egui::epaint::PathStroke::new(3.0, theme::on_text()))));
+        ui.painter().add(egui::Shape::Path(egui::epaint::PathShape::line(pts, egui::epaint::PathStroke::new(3.0, glyph))));
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
     } else if playing {
-        widgets::pause_bars(ui, center, 11.0, theme::on_text());
+        widgets::pause_bars(ui, center, 11.0, glyph);
     } else {
-        widgets::play_triangle(ui, center, 11.5, theme::on_text());
+        widgets::play_triangle(ui, center, 11.5, glyph);
     }
     if presp.clicked() {
         app.toggle();
