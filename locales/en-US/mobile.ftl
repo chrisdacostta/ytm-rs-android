@@ -298,3 +298,33 @@ social-blocked = Blocked
 social-blocked-done = Blocked. You won't see each other in Friends.
 social-unblocked-done = Unblocked
 social-you-blocked = You blocked { $name }. Neither of you sees the other's posts, and neither can follow the other.
+
+## Friends: moments, and reactions at a moment in a song
+moment-title = Where are you listening?
+moment-desc = Pick a moment for a mix of what your friends play there. It shows on your picture for a few hours.
+moment-gym = Gym
+moment-home = Home
+moment-work = Work
+moment-car = Car
+moment-study = Study
+moment-party = Party
+moment-mix = Friends' mix · { $moment }
+moment-mix-count = { $count ->
+    [one] 1 song your friends played here
+   *[other] { $count } songs your friends played here
+}
+moment-mix-empty = Nothing here yet. What you play now goes into this mix.
+moment-play = Play the mix
+moment-now-one = { $name } is here too
+moment-now-more = { $count ->
+    [one] { $name } and 1 more are here too
+   *[other] { $name } and { $count } more are here too
+}
+mark-react-here = React here
+mark-title = React at { $time }
+mark-desc = People who follow you see it when the song gets here.
+mark-note-hint = Say something about this part (optional)
+mark-post = Post reaction
+mark-posted = Reaction added at { $time }
+mark-mine = Your reactions on this song
+mark-remove = Remove reaction

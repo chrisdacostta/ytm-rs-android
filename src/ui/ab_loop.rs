@@ -171,6 +171,10 @@ pub(super) fn loop_menu(app: &mut App, ui: &Ui, resp: &Response, line: Rect, tot
         if looping && widgets::menu_action(ui, Some(icon::X), crate::tr!("ui-loop-stop")) {
             app.actions.push(Action::LoopClear);
         }
+        ui.separator();
+        if widgets::menu_action(ui, Some(icon::SPARKLES), crate::tr!("mark-react-here")) {
+            super::moments::open_sheet(app, t);
+        }
     });
 }
 
@@ -178,6 +182,8 @@ pub(super) fn loop_menu(app: &mut App, ui: &Ui, resp: &Response, line: Rect, tot
 /// end it has. The ticks have a dark edge, to show on a played part filled in `mark` too.
 /// While it loops, the part played before its start (at `pos`) is dimmed: not the loop's.
 pub(super) fn paint_loop(app: &App, ui: &Ui, line: Rect, total: f32, pos: f32, radius: f32, mark: Color32) {
+    // Friends' reactions at moments of the song, under the loop's ticks.
+    super::moments::paint_marks(app, ui, line, total);
     let Some(l) = app.ab_loop().filter(|_| total > 0.0) else { return };
     let x = |s: f64| line.left() + line.width() * (s as f32 / total).clamp(0.0, 1.0);
     let tick = |at: f32| {

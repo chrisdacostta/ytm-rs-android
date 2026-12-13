@@ -230,6 +230,20 @@ fn phone_body(app: &mut App, ui: &mut Ui, now: f64) {
     };
     time_text(seek.left(), Align2::LEFT_TOP, shown as u32);
     time_text(seek.right(), Align2::RIGHT_TOP, duration as u32);
+    super::moments::paint_marks(app, ui, Rect::from_center_size(pos2(seek.center().x, seek_y), vec2(seek.width(), 3.0)), duration);
+    // React at this second, between the times: friends see it when the song gets here.
+    if duration > 0.0 && app.social.state().me.is_some() {
+        let label = crate::tr!("mark-react-here");
+        let g = ui.painter().layout_no_wrap(label.to_owned(), theme::semibold(11.5), theme::text_dim());
+        let pill = Rect::from_center_size(pos2(cx, seek_y + 15.0), vec2(g.size().x + 32.0, 22.0));
+        let resp = widgets::named(ui.interact(pill, ui.scope_id().with("phone-mark"), Sense::click()), label);
+        ui.painter().rect_filled(pill, 11.0, theme::glass(if resp.hovered() { 0.14 } else { 0.08 }));
+        widgets::icon_at(ui, pos2(pill.left() + 12.0, pill.center().y), icon::SPARKLES, 11.0, theme::text_dim());
+        ui.painter().galley(pos2(pill.left() + 22.0, pill.center().y - g.size().y / 2.0), g, theme::text_dim());
+        if resp.clicked() {
+            super::moments::open_sheet(app, shown);
+        }
+    }
 
     let y = seek_y + if compact { 47.0 } else { 54.0 };
     let gap = (rect.width() * 0.18).clamp(42.0, 76.0);

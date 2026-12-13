@@ -31,6 +31,9 @@ pub struct Person {
     pub avatar_version: i64,
     #[serde(default)]
     pub following: bool,
+    /// Where they're listening, if they said in the last few hours: one of `MOMENTS`.
+    #[serde(default)]
+    pub moment: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -50,6 +53,45 @@ pub struct Me {
     /// A Google account is tied to the profile.
     #[serde(default)]
     pub google: bool,
+    /// Where I said I'm listening, for a few hours: one of `MOMENTS`.
+    #[serde(default)]
+    pub moment: Option<String>,
+}
+
+/// The moments someone can be listening in, as the server knows them.
+pub const MOMENTS: [&str; 6] = ["gym", "home", "work", "car", "study", "party"];
+
+/// A song from the friends' mix for a moment.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct MixSong {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub subtitle: String,
+    #[serde(default)]
+    pub thumb: Option<String>,
+}
+
+/// What the people I follow (and I) played in a moment, and who's in it now.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Mix {
+    pub songs: Vec<MixSong>,
+    pub now: Vec<Person>,
+}
+
+/// A reaction at a moment in a song: "the beat comes in here!" at 0:42.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Mark {
+    pub id: i64,
+    /// Seconds into the song.
+    pub at: i64,
+    /// One of `REACTIONS`.
+    pub kind: String,
+    #[serde(default)]
+    pub note: Option<String>,
+    pub author: Person,
+    #[serde(default)]
+    pub mine: bool,
 }
 
 /// One line of the friends' ranking.
@@ -197,6 +239,7 @@ impl Me {
             avatar: self.avatar.clone(),
             avatar_version: self.avatar_version,
             following: false,
+            moment: self.moment.clone(),
         }
     }
 }
@@ -329,8 +372,15 @@ pub struct State {
     pub thread: Option<Thread>,
     /// People I blocked.
     pub blocked: Vec<Person>,
+    /// The friends' mix for each moment asked about.
+    pub mixes: std::collections::HashMap<String, Mix>,
+    /// The marks on a song, and which song.
+    pub marks: Option<(String, Vec<Mark>)>,
     /// Periods asked for since the numbers were last cleared.
     asked: std::collections::HashSet<i64>,
+    /// The moments whose mix was asked for, and the song whose marks were.
+    mixes_asked: std::collections::HashSet<String>,
+    marks_asked: Option<String>,
     /// The day the server now has this device's listening up to, for `Stats::sent`.
     pub sent: Option<u32>,
     sending: bool,
@@ -443,6 +493,9 @@ impl Social {
         self.call("social_me", json!({}), move |s, v| {
             s.checked = true;
             s.me = serde_json::from_value(v).ok();
+            // Asked again when next shown: a mix or a song's marks may have grown meanwhile.
+            s.mixes_asked.clear();
+            s.marks_asked = None;
             if s.me.is_some() {
                 s.joining = None;
                 later(move || {
@@ -905,6 +958,70 @@ impl Social {
             "p_title": item.title, "p_subtitle": item.subtitle, "p_thumb": item.thumb, "p_note": item.note }), move |s, _| {
             s.done = Some(crate::tr!("social-sent", name = name.as_str()));
         });
+    }
+
+    /// Say where I'm listening (one of `MOMENTS`), or that I'm not anywhere in particular.
+    /// What I play then goes into that moment's mix.
+    pub fn set_moment(&self, moment: Option<&str>) {
+        if let Some(me) = &mut self.state().me {
+            me.moment = moment.map(str::to_owned);
+        }
+        self.call("social_moment", json!({ "p_moment": moment }), |s, _| {
+            s.mixes.clear();
+            s.mixes_asked.clear();
+        });
+    }
+
+    /// The friends' mix for `moment`, asking the server the first time.
+    pub fn mix(&self, moment: &str) -> Option<Mix> {
+        let ask = self.state().mixes_asked.insert(moment.to_owned());
+        if ask {
+            let key = moment.to_owned();
+            self.call("social_moment_mix", json!({ "p_moment": moment }), move |s, v| {
+                s.mixes.insert(key, serde_json::from_value(v).unwrap_or_default());
+            });
+        }
+        self.state().mixes.get(moment).cloned()
+    }
+
+    /// Ask for the marks on `song` once while it plays: mine and the people I follow.
+    pub fn marks_for(&self, song: &str) {
+        {
+            let mut s = self.state();
+            if s.me.is_none() || s.marks_asked.as_deref() == Some(song) {
+                return;
+            }
+            s.marks_asked = Some(song.to_owned());
+            s.marks = None;
+        }
+        self.load_marks(song);
+    }
+
+    fn load_marks(&self, song: &str) {
+        let key = song.to_owned();
+        self.call("social_marks", json!({ "p_song": song }), move |s, v| {
+            if s.marks_asked.as_deref() == Some(key.as_str()) {
+                s.marks = Some((key, serde_json::from_value(v).unwrap_or_default()));
+            }
+        });
+    }
+
+    /// React at `at` seconds into `song`, with a short note if there is one.
+    pub fn add_mark(&self, song: &str, at: u32, kind: &str, note: &str) {
+        let this = self.clone();
+        let key = song.to_owned();
+        let note = note.trim();
+        self.call("social_mark", json!({ "p_song": song, "p_at": at, "p_kind": kind, "p_note": (!note.is_empty()).then_some(note) }), move |s, _| {
+            s.done = Some(crate::tr!("mark-posted", time = crate::ui::fmt_time(at)));
+            later(move || this.load_marks(&key));
+        });
+    }
+
+    pub fn delete_mark(&self, mark: i64) {
+        if let Some((_, marks)) = self.state().marks.as_mut() {
+            marks.retain(|m| m.id != mark);
+        }
+        self.call("social_mark_delete", json!({ "p_mark": mark }), |_, _| {});
     }
 
     /// Delete the profile and all it posted, sent and followed, here and on the server.
