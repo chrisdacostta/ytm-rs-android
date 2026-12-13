@@ -143,6 +143,11 @@ pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
         app.tv.is_tv = Some(is_television());
         app.tv.name = device_name();
         super::karaoke::set_light(app.tv.is_tv == Some(true));
+        app.social.state().platform = match (cfg!(target_os = "android"), app.tv.is_tv == Some(true)) {
+            (_, true) => "tv",
+            (true, false) => "phone",
+            (false, false) => "computer",
+        };
     }
     let receiving = app.tv.receiving();
     if app.tv.mode_applied != Some(receiving) {

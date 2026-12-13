@@ -15,6 +15,10 @@ const RADIUS: f32 = 14.0;
 mod icons {
     pub const REFRESH: &str = "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5";
     pub const CAMERA: &str = "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3zM9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0";
+    pub const PHONE: &str = "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01";
+    pub const TV: &str = "M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM17 2l-5 5-5-5";
+    pub const COMPUTER: &str = "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4";
+    pub const X: &str = "M18 6 6 18M6 6l12 12";
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -34,6 +38,8 @@ pub(super) struct View {
     query: String,
     searched: String,
     note: String,
+    /// The code typed to let a new device in.
+    code: String,
     pub loaded: bool,
 }
 
@@ -47,9 +53,15 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
         let s = app.social.state();
         (s.me.clone(), s.checked, s.busy, s.error.clone())
     };
-    let done = app.social.state().done.take();
+    let (done, url) = {
+        let mut s = app.social.state();
+        (s.done.take(), s.open_url.take())
+    };
     if let Some(d) = done {
         app.toast(d);
+    }
+    if let Some(url) = url {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 
     // Title, beta tag and the refresh button.
@@ -115,6 +127,24 @@ fn tabs(app: &mut App, ui: &mut Ui, unread: i64) {
 }
 
 fn sign_up(app: &mut App, ui: &mut Ui, accent: Color32) {
+    let joining = app.social.state().joining.clone();
+    use crate::social::Joining;
+    match joining {
+        Some(Joining::Code { code, expired }) => return show_code(app, ui, accent, &code, expired),
+        Some(Joining::Google) => {
+            widgets::note(ui, crate::tr!("social-google-waiting"), theme::regular(14.5), theme::text_dim());
+            ui.add_space(16.0);
+            if soft_button(ui, crate::tr!("social-cancel")) {
+                app.social.stop_joining();
+            }
+            return;
+        }
+        Some(Joining::GoogleNew) => {
+            widgets::note(ui, crate::tr!("social-google-new"), theme::semibold(14.5), theme::text());
+            ui.add_space(12.0);
+        }
+        None => {}
+    }
     widgets::note(ui, crate::tr!("social-intro"), theme::regular(14.5), theme::text_dim());
     ui.add_space(16.0);
     field(ui, crate::tr!("social-handle"), &mut app.social_view.handle, "@");
@@ -131,6 +161,98 @@ fn sign_up(app: &mut App, ui: &mut Ui, accent: Color32) {
     }
     ui.add_space(12.0);
     widgets::note(ui, crate::tr!("social-privacy-note"), theme::regular(12.5), theme::text_dim());
+
+    // A profile made on another device comes here with a code, or with Google.
+    heading(ui, crate::tr!("social-have-profile"));
+    widgets::note(ui, crate::tr!("social-have-profile-desc"), theme::regular(13.5), theme::text_dim());
+    ui.add_space(12.0);
+    if soft_button(ui, crate::tr!("social-use-code")) {
+        app.social.join_with_code();
+    }
+    ui.add_space(8.0);
+    if soft_button(ui, crate::tr!("social-google")) {
+        app.social.google();
+    }
+}
+
+/// On a new device: the code to type on one that's already in, big enough to read
+/// across a room.
+fn show_code(app: &mut App, ui: &mut Ui, accent: Color32, code: &str, expired: bool) {
+    heading(ui, crate::tr!("social-use-code"));
+    widgets::note(ui, crate::tr!("social-code-how"), theme::regular(14.5), theme::text_dim());
+    ui.add_space(18.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), Sense::hover());
+    ui.painter().rect_filled(rect, RADIUS, theme::glass(0.07));
+    let spaced = format!("{} {}", &code[..3.min(code.len())], &code[3.min(code.len())..]);
+    let ink = if expired { theme::text_faint() } else { theme::text() };
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, spaced, theme::bold(48.0), ink);
+    ui.add_space(12.0);
+    let status = if expired { crate::tr!("social-code-expired") } else { crate::tr!("social-code-waiting") };
+    widgets::note(ui, status, theme::regular(13.5), theme::text_dim());
+    ui.add_space(16.0);
+    if expired && big_button(ui, crate::tr!("social-code-new"), accent, true) {
+        app.social.join_with_code();
+    }
+    ui.add_space(8.0);
+    if soft_button(ui, crate::tr!("social-cancel")) {
+        app.social.stop_joining();
+    }
+}
+
+/// Profile › Devices: where the profile is, a code to let one more in, and Google.
+fn devices(app: &mut App, ui: &mut Ui, me: &crate::social::Me, accent: Color32) {
+    heading(ui, crate::tr!("social-devices"));
+    let list = app.social.state().devices.clone();
+    for d in &list {
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::hover());
+        let glyph = match d.platform.as_str() {
+            "tv" => icons::TV,
+            "computer" => icons::COMPUTER,
+            _ => icons::PHONE,
+        };
+        let disc = pos2(row.left() + 20.0, row.center().y);
+        ui.painter().circle_filled(disc, 20.0, theme::glass(0.08));
+        super::vector::lucide(ui, glyph, disc, 18.0, theme::text());
+        let left = row.left() + 52.0;
+        let w = row.width() - 52.0 - 48.0;
+        let name = if d.name.is_empty() { crate::tr!("social-device-unnamed") } else { d.name.as_str() };
+        widgets::text_at(ui, pos2(left, row.center().y - 18.0), name, theme::semibold(14.5), theme::text(), w);
+        let sub = if d.this { crate::tr!("social-device-this").to_owned() } else { crate::tr!("social-device-seen", when = ago(d.seen)) };
+        widgets::text_at(ui, pos2(left, row.center().y + 2.0), &sub, theme::regular(12.5), if d.this { accent } else { theme::text_dim() }, w);
+        if !d.this {
+            let x = Rect::from_center_size(pos2(row.right() - 20.0, row.center().y), vec2(40.0, 40.0));
+            super::vector::lucide(ui, icons::X, x.center(), 18.0, theme::text_dim());
+            let label = crate::tr!("social-device-remove", name = name);
+            if widgets::named(ui.interact(x, ui.scope_id().with(("device-remove", &d.id)), Sense::click()), &label).clicked() {
+                app.social.remove_device(&d.id);
+            }
+        }
+    }
+    ui.add_space(10.0);
+    widgets::note(ui, crate::tr!("social-add-device"), theme::regular(13.5), theme::text_dim());
+    ui.add_space(8.0);
+    field(ui, crate::tr!("social-code-hint"), &mut app.social_view.code, "");
+    let digits: String = app.social_view.code.chars().filter(char::is_ascii_digit).collect();
+    ui.add_space(8.0);
+    if big_button(ui, crate::tr!("social-code-connect"), accent, digits.len() == 6) {
+        app.social.approve(&digits);
+        app.social_view.code.clear();
+    }
+
+    ui.add_space(18.0);
+    if me.google {
+        super::pages::setting_row(ui, crate::tr!("social-google-on"), Some(crate::tr!("social-google-on-desc")), |ui| {
+            if ui.add(egui::Button::new(egui::RichText::new(crate::tr!("social-google-off")).color(theme::text_dim())).frame(false)).clicked() {
+                app.social.forget_google();
+            }
+        });
+    } else {
+        if soft_button(ui, crate::tr!("social-google-connect")) {
+            app.social.google();
+        }
+        ui.add_space(6.0);
+        widgets::note(ui, crate::tr!("social-google-connect-desc"), theme::regular(12.5), theme::text_dim());
+    }
 }
 
 fn feed(app: &mut App, ui: &mut Ui, accent: Color32) {
@@ -224,6 +346,8 @@ fn profile(app: &mut App, ui: &mut Ui, me: &crate::social::Me, accent: Color32) 
             app.social.update(None, None, Some(on));
         }
     });
+    ui.add_space(4.0);
+    devices(app, ui, me, accent);
     ui.add_space(14.0);
 
     // Find people.
@@ -383,6 +507,15 @@ fn field(ui: &mut Ui, hint: &str, text: &mut String, prefix: &str) {
             ui.add(egui::TextEdit::singleline(text).hint_text(hint).font(theme::regular(16.0)).frame(egui::Frame::NONE).desired_width(f32::INFINITY));
         });
     });
+}
+
+/// A quieter full-width button, for the second choice.
+fn soft_button(ui: &mut Ui, label: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::click());
+    let response = widgets::named(response, label);
+    ui.painter().rect_filled(rect, 25.0, theme::glass(if response.hovered() { 0.14 } else { 0.09 }));
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, theme::semibold(15.5), theme::text());
+    response.clicked()
 }
 
 fn big_button(ui: &mut Ui, label: &str, accent: Color32, enabled: bool) -> bool {
