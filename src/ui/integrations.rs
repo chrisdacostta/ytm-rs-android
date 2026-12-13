@@ -297,6 +297,27 @@ impl App {
         if played && let Some(t) = &heard {
             self.social.post_listen(t);
         }
+        // With a profile, the totals go to the server so every device shows the same:
+        // soon after starting, then at most every 5 minutes while something plays.
+        let sent = self.social.state().sent.take();
+        if let Some(day) = sent {
+            self.stats.sent(day);
+        }
+        let due = self.stats_sent_at.is_none_or(|t| now - t >= 300.0) && (played || self.stats_sent_at.is_none() && now > 20.0);
+        if due && self.social.state().me.is_some() {
+            self.send_listening(now);
+        }
+    }
+
+    /// Send this device's listening totals to the Friends server now.
+    pub(super) fn send_listening(&mut self, now: f64) {
+        self.stats_sent_at = Some(now);
+        let (rows, through) = self.stats.unsent();
+        if rows.is_empty() {
+            self.stats.sent(through);
+        } else {
+            self.social.send_listening(rows, through);
+        }
     }
 
     pub(super) fn lastfm_sign_in(&mut self) {

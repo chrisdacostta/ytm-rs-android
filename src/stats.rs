@@ -35,6 +35,9 @@ struct Data {
     songs: HashMap<String, Meta>,
     /// Days since 1970 (UTC) → video id → time and plays that day.
     days: BTreeMap<u32, HashMap<String, Day>>,
+    /// With a Friends profile: the day up to which the server has this device's totals.
+    #[serde(default)]
+    sent: u32,
 }
 
 /// The song being heard now: what's been counted of it since it started.
@@ -76,6 +79,8 @@ impl Period {
 }
 
 pub struct Ranked {
+    /// The song's video id.
+    pub id: String,
     pub meta: Meta,
     pub secs: f64,
     pub plays: u32,
@@ -162,6 +167,30 @@ impl Stats {
         }
     }
 
+    /// This device's totals the Friends server may not have yet: every day from the day
+    /// before the last one sent (it may have grown since), as rows for
+    /// `social_listens_put`, and the day they reach.
+    pub fn unsent(&self) -> (Vec<serde_json::Value>, u32) {
+        let from = self.data.sent.saturating_sub(1);
+        let rows = self.data.days.range(from..).flat_map(|(day, songs)| {
+            songs.iter().filter(|(_, d)| d.secs >= 1.0).map(move |(id, d)| {
+                let meta = self.data.songs.get(id).cloned().unwrap_or_default();
+                serde_json::json!({ "day": day, "song": id, "secs": (d.secs * 10.0).round() / 10.0, "plays": d.plays,
+                    "title": meta.title, "artist": meta.artist, "artist_id": meta.artist_id, "thumb": meta.thumb })
+            })
+        }).collect();
+        (rows, today())
+    }
+
+    /// The server has the totals up to `day`.
+    pub fn sent(&mut self, day: u32) {
+        if self.data.sent != day {
+            self.data.sent = day;
+            self.unsaved = self.unsaved.max(f64::MIN_POSITIVE);
+            self.save();
+        }
+    }
+
     pub fn clear(&mut self) {
         self.data = Data::default();
         self.current = None;
@@ -201,7 +230,7 @@ impl Stats {
                     a.2.clone_from(&meta.thumb);
                 }
             }
-            Ranked { meta, secs, plays }
+            Ranked { id: id.to_owned(), meta, secs, plays }
         }).collect();
         out.songs = ranked.len();
         out.artists = artists.len();

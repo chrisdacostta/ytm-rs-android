@@ -527,6 +527,8 @@ pub struct App {
     social_send: Option<crate::social::Item>,
     /// When the stats last counted, in the frame clock's seconds.
     stats_at: Option<f64>,
+    /// When the listening totals last went to the Friends server (None: not yet this run).
+    stats_sent_at: Option<f64>,
     /// Last session's song, restored paused: Play starts it from here.
     resume_at: Option<Duration>,
     /// That song came from another device's queue, so playing it here is a new play.
@@ -1158,6 +1160,7 @@ impl App {
             social_view: Default::default(),
             social_send: None,
             stats_at: None,
+            stats_sent_at: None,
             resume_at: None,
             resume_counts: false,
             resume_as_song: false,
