@@ -264,12 +264,12 @@ fn state(app: &App) -> State {
 /// A TV app's size: the screen as 540 points tall (a 1080p TV at its usual density),
 /// whatever the TV says its density is, so a 4K TV or one at another density shows the
 /// same picture.
-/// The app's own layout, sized for a TV across a room: the screen is 640 points tall (a
-/// 1080p TV shows each point as 1.7 pixels), a little more room than a 960×540 TV app
+/// The app's own layout, sized for a TV across a room: the screen is 580 points tall (a
+/// 1080p TV shows each point as 1.86 pixels), a little more room than a 960×540 TV app
 /// layout, as the app's pages were made for a window.
 fn tv_zoom(ctx: &egui::Context) {
     let tall = ctx.viewport_rect().height() * ctx.zoom_factor();
-    let want = (tall / 640.0).clamp(0.75, 4.0);
+    let want = (tall / 580.0).clamp(0.75, 4.0);
     if (ctx.zoom_factor() - want).abs() > 0.01 {
         ctx.set_zoom_factor(want);
     }
