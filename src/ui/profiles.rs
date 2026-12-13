@@ -5,7 +5,7 @@
 
 use egui::{Align2, Color32, Key, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use super::brand::{LIME, backdrop, ease, logo, since, tile_colour, wordmark};
+use super::brand::{LIME, NAVY, backdrop, ease, logo, since, tile_colour, wordmark};
 use super::tv::{self, Saved};
 use super::{App, dpad, widgets};
 use crate::theme::{self, icon};
@@ -88,6 +88,10 @@ enum Pick {
 
 /// The picker, full screen, run by the remote: a row of profiles, a guest and a new one.
 pub(super) fn picker(app: &mut App, ui: &mut Ui) {
+    if app.tv.adding {
+        add(app, ui);
+        return;
+    }
     let ctx = ui.ctx().clone();
     let full = ctx.viewport_rect();
     let safe = ctx.content_rect();
@@ -272,11 +276,124 @@ pub(super) fn picker(app: &mut App, ui: &mut Ui) {
             app.tv.picking = false;
             tv::enter(app, &ctx);
         }
-        Some(Pick::Add) => tv::sign_in_here(app, &ctx),
+        Some(Pick::Add) => {
+            app.tv.adding = true;
+            dpad::start(&ctx, pos2(ctx.content_rect().center().x, ctx.content_rect().bottom()));
+        }
         Some(Pick::Manage) => {
             app.tv.removing = !app.tv.removing;
             dpad::start(&ctx, ctx.content_rect().center());
         }
         None => {}
     }
+}
+
+/// "Add a profile": a QR code a phone's camera opens in flowplay, which signs in with
+/// Google there and hands the TV the account (`tv::open_link`); no typing with the remote.
+/// Signing in on the TV itself stays, as the other way.
+fn add(app: &mut App, ui: &mut Ui) {
+    let ctx = ui.ctx().clone();
+    let full = ctx.viewport_rect();
+    let safe = ctx.content_rect();
+    let p = ui.painter().clone();
+    backdrop(ui, full, ui.input(|i| i.time) as f32);
+    let k = (safe.height() / 540.0).min(safe.width() / 960.0).max(0.4);
+    let t = since(&ctx, "tv-add", 1.0);
+    let a = ease(t, 0.0, 0.5);
+    let white = |alpha: f32| Color32::from_white_alpha((alpha * 255.0 * a) as u8);
+    let (mx, my) = (58.0 * k, 32.0 * k);
+    let mark = pos2(safe.left() + mx + 14.0 * k, safe.top() + my + 14.0 * k);
+    logo(&p, mark, 30.0 * k, a);
+    wordmark(&p, mark + vec2(22.0 * k, 0.0), 20.0 * k, Color32::WHITE.gamma_multiply(a));
+    p.text(pos2(safe.center().x, safe.top() + safe.height() * 0.2), Align2::CENTER_CENTER, crate::tr!("tv-profile-add"), theme::bold(34.0 * k), white(1.0));
+
+    // The code on the left, on white with its quiet border, as cameras read best.
+    let side = 236.0 * k;
+    let left = safe.center().x - 370.0 * k;
+    let top = safe.center().y - side / 2.0 + 6.0 * k;
+    let card = Rect::from_min_size(pos2(left, top + 12.0 * k * (1.0 - a)), vec2(side, side));
+    p.rect_filled(card, 20.0 * k, white(1.0));
+    match tv::qr_link(app).and_then(|link| qr(&ctx, &link)) {
+        Some((n, dark)) => {
+            let cell = (card.width() - 28.0 * k) / n as f32;
+            let at = card.center() - vec2(cell * n as f32, cell * n as f32) / 2.0;
+            let ink = NAVY.gamma_multiply(a);
+            for (i, _) in dark.iter().enumerate().filter(|(_, d)| **d) {
+                let (x, y) = ((i % n) as f32, (i / n) as f32);
+                p.rect_filled(Rect::from_min_size(at + vec2(x, y) * cell, vec2(cell + 0.3, cell + 0.3)), 0.0, ink);
+            }
+        }
+        None => {
+            widgets::icon_at(ui, card.center() - vec2(0.0, 16.0 * k), icon::CAST, 40.0 * k, NAVY.gamma_multiply(a));
+            p.text(card.center() + vec2(0.0, 28.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-add-no-network"), theme::semibold(14.0 * k), NAVY.gamma_multiply(a));
+        }
+    }
+
+    // The steps on the right.
+    let x = card.right() + 56.0 * k;
+    let wrap = safe.center().x + 370.0 * k - x;
+    let mut y = card.top() + 8.0 * k;
+    for (i, step) in [crate::tr!("tv-add-step-scan"), crate::tr!("tv-add-step-open"), crate::tr!("tv-add-step-sign-in")].into_iter().enumerate() {
+        let dot = pos2(x + 17.0 * k, y + 17.0 * k);
+        p.circle_filled(dot, 17.0 * k, LIME.gamma_multiply(a));
+        p.text(dot, Align2::CENTER_CENTER, (i + 1).to_string(), theme::bold(17.0 * k), theme::on_fill(LIME));
+        let g = p.layout(step.to_owned(), theme::semibold(19.0 * k), white(0.95), wrap - 52.0 * k);
+        let h = g.size().y;
+        p.galley(pos2(x + 52.0 * k, dot.y - (h.min(26.0 * k)) / 2.0), g, white(0.95));
+        y += (h + 26.0 * k).max(58.0 * k);
+    }
+    let g = p.layout(crate::tr!("tv-add-no-app").to_owned(), theme::regular(14.5 * k), white(0.6), wrap);
+    p.galley(pos2(x, y + 4.0 * k), g, white(0.6));
+    // A phone that opened the code: it's signing in there.
+    let phones: Vec<String> = app.tv.phones().iter().map(|n| (*n).to_owned()).collect();
+    let status = if app.tv.signing_in() {
+        Some(crate::tr!("tv-profile-signing-in").to_owned())
+    } else {
+        phones.last().map(|name| crate::tr!("tv-add-phone", name = name.as_str()))
+    };
+    if let Some(s) = status {
+        p.text(pos2(safe.center().x, card.bottom() + 40.0 * k), Align2::CENTER_CENTER, s, theme::semibold(16.0 * k), LIME.gamma_multiply(a));
+    }
+
+    // Under it all: back, or sign in on the TV after all.
+    let y = safe.bottom() - my - 30.0 * k;
+    let mut back = false;
+    let mut here = false;
+    let pills = [(crate::tr!("tv-add-back"), &mut back), (crate::tr!("tv-add-here"), &mut here)];
+    let sizes: Vec<f32> = pills.iter().map(|(t, _)| p.layout_no_wrap((*t).to_owned(), theme::semibold(15.0 * k), Color32::WHITE).size().x + 48.0 * k).collect();
+    let mut px = safe.center().x - (sizes.iter().sum::<f32>() + 16.0 * k) / 2.0;
+    for ((text, out), w) in pills.into_iter().zip(sizes) {
+        let pill = Rect::from_min_size(pos2(px, y - 19.0 * k), vec2(w, 38.0 * k));
+        px += w + 16.0 * k;
+        let r = widgets::named(ui.interact(pill, ui.scope_id().with(("tv-add", text)), Sense::click()), text);
+        let lit = r.has_focus() || r.hovered();
+        if lit {
+            dpad::draws_own(&ctx, r.id);
+        }
+        p.rect_filled(pill, pill.height() / 2.0, if lit { LIME } else { white(0.12) });
+        p.text(pill.center(), Align2::CENTER_CENTER, text, theme::semibold(15.0 * k), if lit { theme::on_fill(LIME) } else { white(0.85) });
+        *out = r.clicked();
+    }
+    if t < 1.0 || app.tv.signing_in() {
+        ctx.request_repaint();
+    }
+    if back || ctx.input(|i| i.key_pressed(Key::Escape)) {
+        app.tv.adding = false;
+        dpad::start(&ctx, safe.center());
+    } else if here {
+        tv::sign_in_here(app, &ctx);
+    }
+}
+
+/// `link` as a QR code: its width in modules, and which are dark, row by row. Made once.
+fn qr(ctx: &egui::Context, link: &str) -> Option<(usize, std::sync::Arc<Vec<bool>>)> {
+    let id = egui::Id::unique("tv-qr").with(link);
+    if let Some(done) = ctx.data(|d| d.get_temp::<(usize, std::sync::Arc<Vec<bool>>)>(id)) {
+        return Some(done);
+    }
+    let code = qrcode::QrCode::new(link.as_bytes()).ok()?;
+    let dark = code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect();
+    let done = (code.width(), std::sync::Arc::new(dark));
+    ctx.data_mut(|d| d.insert_temp(id, done.clone()));
+    Some(done)
 }

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar na TV · flowplay</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08111F">
+<base href="/ytm-rs-android/">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- The page a TV's "Add a profile" QR code opens: it hands the link to flowplay on the
+     phone (ytm-rs://tv?a=IP&n=NAME), which connects to the TV and signs in for it. -->
+<main class="lost">
+  <img src="img/brand/symbol.webp" alt="" width="96" height="96">
+  <p class="eyebrow eyebrow--plain">Entrar na TV</p>
+  <h1 class="h2" id="title">Abrindo o flowplay…</h1>
+  <p class="lead" id="lead">Se o flowplay não abriu, toque em Abrir no flowplay. Depois, entre com o Google e o seu perfil aparece na TV.</p>
+  <div class="final__ctas">
+    <a class="btn btn--grad btn--lg" id="open" href="./">Abrir no flowplay</a>
+    <a class="btn btn--ghost btn--lg" href="./#baixar">Baixar o flowplay</a>
+  </div>
+  <p class="lead" style="font-size:.95rem;margin-top:1.5rem">Ainda não tem o app? Baixe, instale e aponte a câmera para o código da TV de novo.</p>
+</main>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var ip = params.get('a') || '';
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+      document.getElementById('title').textContent = 'Código incompleto';
+      document.getElementById('lead').textContent = 'Aponte a câmera do celular para o código na tela Adicionar perfil da TV.';
+      document.getElementById('open').style.display = 'none';
+      return;
+    }
+    var link = 'ytm-rs://tv?a=' + encodeURIComponent(ip) + '&n=' + encodeURIComponent(params.get('n') || '');
+    document.getElementById('open').href = link;
+    location.href = link;
+  })();
+</script>
+</body>
+</html>

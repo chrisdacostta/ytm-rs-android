@@ -44,6 +44,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ytm-rs" android:host="jam" />
             </intent-filter>
+            <!-- A TV's "Add a profile" QR code, through the site's page for it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ytm-rs" android:host="tv" />
+            </intent-filter>
             <!-- "Play X on ytm-rs" from a voice assistant. -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
