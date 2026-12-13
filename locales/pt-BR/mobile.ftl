@@ -106,7 +106,7 @@ social-title = Amigos
 social-refresh = Atualizar
 social-loading = Carregando…
 social-tab-feed = Feed
-social-tab-inbox = Recebidos
+social-tab-inbox = Mensagens
 social-tab-profile = Perfil
 social-intro = Crie um perfil para seguir amigos, ver o que estão ouvindo e trocar músicas. Sem e-mail nem senha: para tê-lo nos seus outros aparelhos, conecte-os com um código ou com o Google.
 social-handle = Nome de usuário
@@ -118,8 +118,6 @@ social-feed-empty = Nada aqui ainda. Siga amigos e o que eles ouvem aparece aqui
 social-find-people = Encontrar amigos
 social-shared-verb = compartilhou
 social-listened-verb = está ouvindo
-social-inbox-empty = Quando um amigo mandar uma música ou playlist, ela aparece aqui.
-social-sent-you = mandou pra você
 social-photo = Trocar foto
 social-counts =
     { $followers ->
@@ -328,3 +326,17 @@ mark-post = Publicar reação
 mark-posted = Reação adicionada em { $time }
 mark-mine = Suas reações nesta música
 mark-remove = Remover reação
+
+## Friends: chat
+chat-start = Começar uma conversa
+chat-conversations = Conversas
+chat-empty = Nenhuma conversa ainda. Fale com alguém que você segue, ou que segue você, pelo perfil da pessoa.
+chat-you = Você: { $text }
+chat-say-hi = Diga oi para { $name }, ou mande uma música.
+chat-seen = Visto
+chat-unsend = Apagar para todos
+chat-hint = Mensagem
+chat-send = Enviar
+chat-send-playing = Enviar o que está tocando: { $title }
+chat-message = Mensagem
+chat-cannot-talk = Você pode conversar com quem segue você ou com quem você segue.

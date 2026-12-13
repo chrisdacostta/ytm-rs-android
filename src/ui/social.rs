@@ -41,7 +41,7 @@ pub(super) struct View {
     /// The code typed to let a new device in.
     code: String,
     /// Someone's profile page is open (their id).
-    person: Option<String>,
+    pub person: Option<String>,
     pub loaded: bool,
     /// The post whose reaction picker is open.
     pub picker: Option<i64>,
@@ -55,6 +55,14 @@ pub(super) struct View {
     pub block_armed: Option<(String, f64)>,
     /// A reaction being written at a second of the playing song.
     pub mark: Option<super::moments::Draft>,
+    /// The message being written in the conversation open.
+    pub message: String,
+    /// One of my messages tapped, offering to take it back.
+    pub picked_message: Option<i64>,
+    /// How many messages the conversation had last frame, to scroll to a new one.
+    pub chat_len: usize,
+    /// When the server was last asked for new messages (egui's clock).
+    pub polled: f64,
 }
 
 /// Someone, or one of their posts or comments, about to be reported.
@@ -236,6 +244,10 @@ fn page_column(app: &mut App, ui: &mut Ui) {
         super::social_talk::thread(app, ui, accent);
         return;
     }
+    if app.social.state().conversation.is_some() {
+        super::chat::page(app, ui, accent);
+        return;
+    }
     if app.social_view.person.is_some() {
         person_page(app, ui, accent);
         return;
@@ -245,7 +257,7 @@ fn page_column(app: &mut App, ui: &mut Ui) {
     ui.add_space(12.0);
     match app.social_view.tab {
         Tab::Feed => feed(app, ui, accent),
-        Tab::Inbox => inbox(app, ui),
+        Tab::Inbox => super::chat::list(app, ui, accent),
         Tab::Profile => profile(app, ui, &me, accent),
     }
 }
@@ -283,6 +295,8 @@ fn person_page(app: &mut App, ui: &mut Ui, accent: Color32) {
     if clicked {
         app.social.follow(&p.person, !p.person.following);
     }
+    ui.add_space(8.0);
+    super::chat::message_button(app, ui, &p.person);
     ui.add_space(4.0);
     super::social_talk::guard(app, ui, &p.person, false);
     super::social_talk::report_box(app, ui);
@@ -338,7 +352,7 @@ fn tabs(app: &mut App, ui: &mut Ui, unread: i64) {
                 app.social_view.tab = tab;
                 match tab {
                     Tab::Feed => app.social.load_feed(),
-                    Tab::Inbox => app.social.load_inbox(),
+                    Tab::Inbox => app.social.load_chats(),
                     Tab::Profile => app.social.load_following(),
                 }
             }
@@ -496,28 +510,6 @@ fn feed(app: &mut App, ui: &mut Ui, accent: Color32) {
         ui.add_space(2.0);
         super::social_talk::bar(app, ui, &post, true);
         ui.add_space(16.0);
-    }
-}
-
-fn inbox(app: &mut App, ui: &mut Ui) {
-    let messages = app.social.state().inbox.clone();
-    if messages.is_empty() {
-        empty(ui, crate::tr!("social-inbox-empty"));
-        return;
-    }
-    for m in messages {
-        let top = ui.cursor().min;
-        if author_line(ui, &m.from, crate::tr!("social-sent-you"), m.at) {
-            open_person(app, &m.from.id);
-        }
-        // A dot on what arrived since the inbox was last opened.
-        if m.unread {
-            ui.painter().circle_filled(pos2(ui.max_rect().right() - 8.0, top.y + 16.0), 4.0, app.accent_color());
-        }
-        if item_card(ui, &m.item) {
-            open(app, &m.item);
-        }
-        ui.add_space(14.0);
     }
 }
 
