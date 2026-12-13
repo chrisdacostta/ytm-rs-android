@@ -61,3 +61,4 @@ player-sleep-timer = Timer di spegnimento
 player-sleep-off = Disattivato
 player-sleep-minutes = { $minutes } min
 player-sleep-song-end = Fine del brano
+np-tab-song = Brano

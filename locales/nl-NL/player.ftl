@@ -61,3 +61,4 @@ player-sleep-timer = Slaaptimer
 player-sleep-off = Uit
 player-sleep-minutes = { $minutes } min
 player-sleep-song-end = Einde van het nummer
+np-tab-song = Nummer

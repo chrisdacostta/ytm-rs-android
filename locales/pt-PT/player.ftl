@@ -61,3 +61,4 @@ player-sleep-timer = Timer de sono
 player-sleep-off = Desativado
 player-sleep-minutes = { $minutes } min
 player-sleep-song-end = Fim da faixa
+np-tab-song = Música

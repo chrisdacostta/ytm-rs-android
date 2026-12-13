@@ -76,3 +76,4 @@ player-pitch-semitones =
        *[other] { $pitch } semitons
     }
 player-reverb-amount = Reverberação { $percent }%
+np-tab-song = Música
