@@ -172,21 +172,18 @@ tv-failed = Não foi possível ligar a { $name }
 tv-queue = A seguir na TV
 tv-be-a-tv = Usar este dispositivo como TV
 tv-be-a-tv-desc = Os telemóveis na mesma rede Wi-Fi encontram-no e reproduzem nele.
-tv-ready = Pronto a tocar
-tv-ready-steps = No telemóvel, abra o flowplay, toque no botão de TV no topo do Início e escolha { $name }. Ou carregue em OK no comando para explorar aqui.
-tv-waiting = À espera de um telemóvel
 tv-phones = { $count ->
     [one] 1 telemóvel ligado
    *[other] { $count } telemóveis ligados
 }
-tv-keys = OK: entrar · ◀ ▲ ▼ ▶: mover · Voltar: voltar
 tv-exit = Sair do modo TV
+tv-tagline = Play fluido
+tv-profiles-phone = Para tocar a partir do telemóvel: abra o flowplay, toque no botão de TV no Início e escolha { $name }.
 tv-busy = Não foi possível iniciar o modo TV: { $error }
 tv-update-available = Atualização disponível · prima ▲ para instalar
 tv-update-downloading = A transferir a atualização: { $percent }%
 tv-update-installing = Confirme a instalação no ecrã · ▲ pede novamente
 tv-update-failed = A atualização falhou · prima ▲ para tentar novamente
-tv-browse = Carregue em OK para explorar
 tv-from-phone = A tocar de { $name }
 tv-phone-connected = { $name } ligado
 tv-using-account = A usar a conta de { $name }

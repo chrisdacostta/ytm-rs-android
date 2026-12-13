@@ -172,21 +172,18 @@ tv-failed = Couldn't connect to { $name }
 tv-queue = Up next on the TV
 tv-be-a-tv = Use this device as a TV
 tv-be-a-tv-desc = Phones on the same Wi-Fi can find it and play on it.
-tv-ready = Ready to play
-tv-ready-steps = On your phone, open flowplay, tap the TV button at the top of Home and pick { $name }. Or press OK on the remote to look around here.
-tv-waiting = Waiting for a phone
 tv-phones = { $count ->
     [one] 1 phone connected
    *[other] { $count } phones connected
 }
-tv-keys = OK: go in · ◀ ▲ ▼ ▶: move around · Back: go back
 tv-exit = Exit TV mode
+tv-tagline = Play fluido
+tv-profiles-phone = To play from a phone: open flowplay, tap the TV button on Home and pick { $name }.
 tv-busy = Couldn't start the TV receiver: { $error }
 tv-update-available = Update ready · press ▲ to install
 tv-update-downloading = Downloading the update: { $percent }%
 tv-update-installing = Confirm the install on screen · ▲ asks again
 tv-update-failed = The update didn't go through · press ▲ to try again
-tv-browse = Press OK to browse
 tv-from-phone = Playing from { $name }
 tv-phone-connected = { $name } connected
 tv-using-account = Using { $name }'s account

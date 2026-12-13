@@ -2,9 +2,9 @@
 
 //! Play on a TV (see `crate::tv`), on screen.
 //!
-//! On a TV the app opens on a wall of covers, ready for phones on the same Wi-Fi to find
-//! it and play on it; OK on the remote goes into the whole app, which the remote gets
-//! around (see `dpad`). Music a phone sends opens now playing. A phone can sign the TV in
+//! On a TV the app opens with the flowplay symbol coming in, then "Who's listening?"
+//! (`profiles`), and then the whole app, which the remote gets around (see `dpad`).
+//! Phones on the same Wi-Fi find it and play on it all along. Music a phone sends opens now playing. A phone can sign the TV in
 //! to its account, and the TV goes back to that account whenever that phone connects.
 //!
 //! On a phone, the TV button on Home opens a sheet to pick a TV; once connected the
@@ -19,9 +19,9 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use egui::{Align2, Color32, Key, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Color32, Key, Pos2, Rect, Sense, Ui, pos2, vec2};
 
-use super::brand::{cover_tiles, ease, gradient, logo, since, tile_colour};
+use super::brand::{CYAN, DIM, LIME, NAVY, backdrop, ease, glow, logo, since};
 use super::{Action, App, dpad, widgets};
 use crate::backend::Req;
 use crate::model::Target;
@@ -30,8 +30,6 @@ use crate::tv::{self, Cmd, Event, Found, Link, Scan, State, Status};
 
 /// The sheet's height, at most.
 const SHEET: f32 = 640.0;
-/// How long the TV shows its wall of covers on opening, seconds, before the app.
-const SPLASH: f64 = 6.0;
 
 #[derive(Default)]
 pub(super) struct Tv {
@@ -94,6 +92,21 @@ impl Tv {
         self.link.as_ref().is_some_and(Link::open)
     }
 
+    /// This TV's name, as phones see it.
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// On the TV: why phones can't find it, if they can't.
+    pub(super) fn receiver_error(&self) -> Option<&str> {
+        self.receiver_error.as_deref()
+    }
+
+    /// On the TV: the names of the phones connected to it.
+    pub(super) fn phones(&self) -> Vec<&str> {
+        self.phones.iter().map(|(_, f)| f.name.as_str()).collect()
+    }
+
     pub(super) fn open_sheet(&mut self) {
         self.sheet = true;
     }
@@ -111,6 +124,11 @@ impl Tv {
 
 /// This device is a TV. Elsewhere than on Android, only with `YTM_TV` set: a preview of
 /// the TV's screen, for trying it out on a computer.
+/// This device is a real TV, not a phone or tablet set to act as one.
+pub(super) fn is_tv(app: &App) -> bool {
+    app.tv.is_tv == Some(true)
+}
+
 fn is_television() -> bool {
     #[cfg(target_os = "android")]
     return crate::android::is_television();
@@ -814,7 +832,7 @@ fn remote(app: &mut App, ui: &mut Ui, accent: Color32) {
 
 /// The TV's own update, as one line for its screen, when there is one. Elsewhere than on
 /// Android, `YTM_TV_UPDATE=1` shows how one looks.
-fn update_line(ctx: &egui::Context) -> Option<String> {
+pub(super) fn update_line(ctx: &egui::Context) -> Option<String> {
     #[cfg(target_os = "android")]
     {
         use crate::android::update::{self, Status};
@@ -839,7 +857,7 @@ fn update_line(ctx: &egui::Context) -> Option<String> {
 }
 
 /// ▲ on the remote: download the update, or ask the installer again.
-fn start_update(ctx: &egui::Context) {
+pub(super) fn start_update(ctx: &egui::Context) {
     #[cfg(target_os = "android")]
     {
         let c = ctx.clone();
@@ -849,158 +867,85 @@ fn start_update(ctx: &egui::Context) {
     let _ = ctx;
 }
 
-/// Into the whole app, from the wall of covers.
+/// Into the whole app, from "Who's listening?".
 pub(super) fn enter(app: &mut App, ctx: &egui::Context) {
     app.tv.browsing = true;
     app.tv.picking = false;
     dpad::start(ctx, ctx.content_rect().center());
 }
 
-/// The TV's opening screen: a wall of covers, how to play on it from a phone, and then
-/// the app (at once with OK). Sized for a room, not a desk: everything scales with the screen, at
-/// the sizes TV apps use.
+/// The TV's opening, like a streaming app's: the symbol arrives with a glow and a ripple,
+/// the name slides out beside it with "Play fluido" under it, and it all opens out into
+/// "Who's listening?" (`profiles`). OK skips it.
 pub(super) fn screen(app: &mut App, ui: &mut Ui) {
     if app.tv.picking {
         return super::profiles::picker(app, ui);
     }
     let ctx = ui.ctx().clone();
-    // The remote: OK goes in, up updates. A phone made a TV goes in by a tap.
-    let (ok, up) = ctx.input(|i| (i.key_pressed(Key::Enter) || i.key_pressed(Key::Space), i.key_pressed(Key::ArrowUp)));
-    let update = update_line(&ctx);
-    if up && update.is_some() {
-        start_update(&ctx);
-    }
+    let t = since(&ctx, "tv-open", OPENING + 0.2);
     let full = ctx.viewport_rect();
-    let safe = ctx.content_rect();
-    let accent = app.accent_color();
-    let p = ui.painter().clone();
-    p.rect_filled(full, 0.0, Color32::from_rgb(10, 9, 12));
-    // One unit is a point on a 960×540 screen (a 1080p TV at its usual density), so a TV of
-    // any size and density shows the same picture. Sizes follow the TV type scale the big
-    // TV apps use (Android TV's Material): 36 for titles, 22 under them, 16–18 to read, 13–14
-    // for small print.
-    let k = (safe.height() / 540.0).min(safe.width() / 960.0).max(0.4);
-    // Clear of the edges some TVs crop: 58 at the sides, 28 above and below.
-    let (mx, my) = (58.0 * k, 28.0 * k);
-    let footer_h = 52.0 * k;
-    let body = Rect::from_min_max(safe.min + vec2(mx, my), safe.max - vec2(mx, my + footer_h));
-    let white = |a: u8| Color32::from_white_alpha(a);
-    let tap = ui.interact(full, ui.scope_id().with("tv-wall"), Sense::click()).clicked();
-    // A wall of covers in columns, drifting, under a dark veil, and how to play on this TV
-    // in the middle of it.
-    let t = since(&ctx, "tv-open", 2.0);
-    let tiles = cover_tiles(app, 90);
-    mosaic(ui, full, &tiles, ease(t, 0.0, 1.2));
-    gradient(&p, Rect::from_min_max(full.min, pos2(full.right(), full.center().y)), Color32::from_black_alpha(200), Color32::from_black_alpha(120));
-    gradient(&p, Rect::from_min_max(pos2(full.left(), full.center().y), full.max), Color32::from_black_alpha(120), Color32::from_black_alpha(230));
-    let a = ease(t, 0.4, 0.7);
-    let rise = 24.0 * k * (1.0 - a);
-    let steps = crate::tr!("tv-ready-steps", name = app.tv.name.as_str());
-    let wrap = (body.width() * 0.7).min(620.0 * k);
-    let mut job = egui::text::LayoutJob::simple(steps, theme::regular(18.0 * k), white(220).gamma_multiply(a), wrap);
-    job.halign = egui::Align::Center;
-    let g = p.layout_job(job);
-    let width = (g.size().x.max(420.0 * k) + 80.0 * k).min(body.width());
-    let button_h = 44.0 * k;
-    let height = 204.0 * k + g.size().y + 22.0 * k + button_h;
-    // Centred, and below the update line when there's one.
-    let top = if update.is_some() { safe.top() + my + 46.0 * k } else { body.top() };
-    let cy = body.center().y.max(top + height / 2.0);
-    let panel = Rect::from_center_size(pos2(body.center().x, cy + rise), vec2(width, height));
-    p.rect_filled(panel, 24.0 * k, Color32::from_rgba_unmultiplied(12, 10, 14, (205.0 * a) as u8));
-    p.rect_stroke(panel, 24.0 * k, egui::Stroke::new(1.0, white((22.0 * a) as u8)), egui::StrokeKind::Inside);
-    let c = pos2(panel.center().x, panel.top() + 64.0 * k);
-    let beat = ((ui.input(|i| i.time) * 1.6).sin() as f32 * 0.5 + 0.5) * 0.08;
-    p.circle_filled(c, 38.0 * k * (1.0 + beat), theme::with_alpha(accent, 0.16 * a));
-    logo(&p, c, 56.0 * k, a);
-    p.text(c + vec2(0.0, 70.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-ready"), theme::bold(36.0 * k), Color32::WHITE.gamma_multiply(a));
-    let steps_top = c.y + 100.0 * k;
-    let steps_h = g.size().y;
-    p.galley(pos2(panel.center().x, steps_top), g, Color32::WHITE);
-    // OK on the remote: shown as the button it presses, highlighted as the remote's are.
-    let label = p.layout_no_wrap(crate::tr!("tv-browse").to_owned(), theme::semibold(17.0 * k), theme::on_fill(accent));
-    let button = Rect::from_center_size(pos2(panel.center().x, steps_top + steps_h + 22.0 * k + button_h / 2.0), vec2(label.size().x + 56.0 * k, button_h));
-    p.rect_filled(button, button_h / 2.0, accent.gamma_multiply(a));
-    p.rect_stroke(button.expand(3.0 * k), button_h / 2.0 + 3.0 * k, egui::Stroke::new(2.0 * k, white((200.0 * a) as u8)), egui::StrokeKind::Outside);
-    p.galley(button.center() - label.size() / 2.0, label, theme::on_fill(accent));
+    let tap = ui.interact(full, ui.scope_id().with("tv-opening"), Sense::click()).clicked();
+    let skip = ctx.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Space) || i.key_pressed(Key::Escape));
+    opening(ui, full, t);
     ctx.request_repaint();
-    // The footer: the remote's keys, and who's connected.
-    gradient(&p, Rect::from_min_max(pos2(full.left(), full.bottom() - 150.0 * k), full.max), Color32::TRANSPARENT, Color32::from_black_alpha(215));
-    let fy = safe.bottom() - my - footer_h / 2.0;
-    let phones: Vec<&str> = app.tv.phones.iter().map(|(_, f)| f.name.as_str()).collect();
-    let who = match (&app.tv.receiver_error, phones.as_slice()) {
-        (Some(e), _) => crate::tr!("tv-busy", error = e.as_str()),
-        (None, []) => crate::tr!("tv-waiting").to_owned(),
-        (None, [one]) if app.playing() => crate::tr!("tv-from-phone", name = *one),
-        (None, [one]) => crate::tr!("tv-phone-connected", name = *one),
-        (None, many) => crate::tr!("tv-phones", count = many.len() as i64),
-    };
-    let lit = !phones.is_empty();
-    widgets::icon_at(ui, pos2(safe.left() + mx + 10.0 * k, fy), icon::CAST, 20.0 * k, if lit { accent } else { white(180) });
-    p.text(pos2(safe.left() + mx + 30.0 * k, fy), Align2::LEFT_CENTER, who, theme::semibold(16.0 * k), white(225));
-    p.text(pos2(safe.right() - mx, fy), Align2::RIGHT_CENTER, crate::tr!("tv-keys"), theme::regular(14.0 * k), white(160));
-    // A new version, at the top: ▲ on the remote gets it.
-    if let Some(line) = update {
-        let g = p.layout_no_wrap(line, theme::semibold(14.0 * k), Color32::WHITE);
-        let pill = Rect::from_min_size(pos2(safe.right() - mx - g.size().x - 54.0 * k, safe.top() + my), vec2(g.size().x + 54.0 * k, 34.0 * k));
-        p.rect_filled(pill, 17.0 * k, accent);
-        widgets::icon_at(ui, pos2(pill.left() + 20.0 * k, pill.center().y), icon::DOWNLOAD, 16.0 * k, theme::on_fill(accent));
-        p.galley(pos2(pill.left() + 36.0 * k, pill.center().y - g.size().y / 2.0), g, theme::on_fill(accent));
-    }
-    // A phone or tablet made a TV goes back by touch; a real TV stays one.
-    let mut exited = false;
-    if app.tv.is_tv != Some(true) {
-        let exit = Rect::from_min_size(pos2(safe.left() + mx, safe.top() + my), vec2(170.0, 40.0));
-        let r = widgets::named(ui.interact(exit, ui.scope_id().with("tv-exit"), Sense::click()), crate::tr!("tv-exit"));
-        p.rect_filled(exit, 20.0, white(if r.is_pointer_button_down_on() { 50 } else { 28 }));
-        p.text(exit.center(), Align2::CENTER_CENTER, crate::tr!("tv-exit"), theme::semibold(14.0), Color32::WHITE);
-        if r.clicked() {
-            app.tv.receiver_setting = Some(false);
-            exited = true;
-        }
-    }
-    // An app of its own, like any on the TV: in it after a moment, whether a phone comes or not.
-    // With profiles, who's listening first.
-    if (ok || tap || t > SPLASH) && !exited {
-        if super::profiles::any(app) {
-            super::profiles::open(app, &ctx);
-        } else {
-            enter(app, &ctx);
-        }
+    // A key press on its way as the app opens isn't a skip.
+    if t > OPENING || ((skip || tap) && t > 0.5) {
+        super::profiles::open(app, &ctx);
     }
 }
 
-/// Square covers, close together in columns that fill the screen, every other column
-/// drifting up and the rest down, each at its own pace. `appear` fades and lifts them in.
-fn mosaic(ui: &Ui, screen: Rect, covers: &[(String, Rect)], appear: f32) {
-    let tile = (screen.height() / 6.4).max(32.0);
-    let gap = (tile * 0.035).round().max(2.0);
-    let step = tile + gap;
-    let cols = (screen.width() / step).ceil() as usize + 1;
-    // The columns centred, overflowing both sides alike.
-    let left = screen.center().x - cols as f32 * step / 2.0;
-    let rows = (screen.height() / step).ceil() as usize + 2;
-    let now = ui.input(|i| i.time) as f32;
-    let radius = tile * 0.05;
-    for c in 0..cols {
-        let dir = if c % 2 == 0 { 1.0 } else { -1.0 };
-        let speed = tile * (0.07 + 0.02 * (c % 3) as f32);
-        let shift = ((now * speed * dir + c as f32 * step * 0.37) % step + step) % step;
-        let fade = ease(f64::from(appear) * 1.6 - c as f64 * 0.04, 0.0, 1.0);
-        let enter = (1.0 - fade) * tile * 0.5;
-        let x = left + c as f32 * step;
-        for r in 0..rows {
-            let y = screen.top() - step + r as f32 * step + shift + enter;
-            let rect = Rect::from_min_size(pos2(x, y), vec2(tile, tile));
-            if !rect.intersects(screen) {
-                continue;
-            }
-            // Neighbours show other covers, as long as there are a dozen or so.
-            let i = c * 5 + r * 11;
-            ui.painter().rect_filled(rect, radius, tile_colour(i).gamma_multiply(fade));
-            if let Some((url, uv)) = covers.get(i % covers.len().max(1)) {
-                widgets::paint_remote(ui, url, rect, radius, *uv, Color32::WHITE.gamma_multiply(fade));
-            }
-        }
+/// How long the opening runs, seconds.
+const OPENING: f64 = 3.0;
+
+/// The opening's frame at `t` seconds.
+fn opening(ui: &Ui, full: Rect, t: f64) {
+    let p = ui.painter();
+    let k = (full.height() / 540.0).min(full.width() / 960.0).max(0.4);
+    backdrop(ui, full, t as f32);
+    // The symbol comes in from small and settles; the name slides out from behind it.
+    let arrive = ease(t, 0.1, 0.9);
+    let open = ease(t, 0.95, 0.7);
+    let line = ease(t, 1.5, 0.6);
+    // At the end it all grows towards the viewer and fades, into the profiles.
+    let out = ease(t, OPENING - 0.55, 0.55);
+    let zoom = 1.0 + 0.18 * out;
+    let alpha = 1.0 - out;
+    let c = full.center();
+    let at = |q: Pos2| c + (q - c) * zoom;
+    let size = 104.0 * k;
+    let word_h = size * 0.5;
+    let tex = super::brand::brand_texture(ui.ctx(), "flowplay-wordmark", super::brand::WORDMARK);
+    let word_w = word_h * tex.size()[0] as f32 / tex.size()[1].max(1) as f32;
+    let gap = 22.0 * k;
+    let total = size + gap + word_w;
+    // Alone in the middle, then to the left of the name.
+    let sym_x = c.x + (-total / 2.0 + size / 2.0) * open;
+    let sym = pos2(sym_x, c.y - 14.0 * k * line);
+    let pulse = 1.0 + 0.06 * ((t * 2.2).sin() as f32) * (1.0 - out);
+    glow(ui, at(sym), size * 1.5 * (0.6 + 0.4 * arrive) * pulse * zoom, theme::with_alpha(LIME, 0.24 * arrive * alpha));
+    // A ripple, once, as it lands.
+    let ring = ((t - 0.55) / 1.1).clamp(0.0, 1.0) as f32;
+    if ring > 0.0 && ring < 1.0 {
+        let r = size * (0.55 + 1.6 * ring) * zoom;
+        p.circle_stroke(at(sym), r, egui::Stroke::new(2.0 * k, theme::with_alpha(CYAN, 0.5 * (1.0 - ring) * alpha)));
+    }
+    let grow = (0.6 + 0.4 * arrive) * zoom;
+    logo(p, at(sym), size * grow, arrive * alpha);
+    if open > 0.0 {
+        // The name, uncovered left to right as it slides.
+        let left = pos2(sym_x + size / 2.0 + gap - 26.0 * k * (1.0 - open), sym.y);
+        let rect = Rect::from_min_size(left - vec2(0.0, word_h / 2.0), vec2(word_w, word_h));
+        let shown = Rect::from_min_max(at(rect.min), at(pos2(rect.left() + rect.width() * open, rect.bottom())));
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(open, 1.0));
+        p.image(tex.id(), shown, uv, Color32::WHITE.gamma_multiply(open * alpha));
+    }
+    if line > 0.0 {
+        let y = sym.y + size * 0.5 + 34.0 * k + 10.0 * k * (1.0 - line);
+        p.text(at(pos2(c.x, y)), Align2::CENTER_CENTER, crate::tr!("tv-tagline"), theme::semibold(20.0 * k * zoom),
+            theme::with_alpha(DIM, line * alpha));
+    }
+    // Into the profiles: the navy closes over it.
+    if out > 0.0 {
+        p.rect_filled(full, 0.0, theme::with_alpha(NAVY, out));
     }
 }
