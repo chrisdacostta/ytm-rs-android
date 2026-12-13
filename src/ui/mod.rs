@@ -1316,7 +1316,7 @@ impl App {
             disable_rtss,
             app_icon,
             tray: None,
-            window_title: "YT Music".to_owned(),
+            window_title: "flowplay".to_owned(),
             song_notifications: get("song_notifications").is_some_and(|v| v == "1"),
             notifier: None,
             notified: None,

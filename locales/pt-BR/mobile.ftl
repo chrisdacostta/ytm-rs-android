@@ -156,7 +156,7 @@ settings-welcome-again = Tela de boas-vindas
 settings-welcome-again-desc = A tela da primeira vez que o app abre, com o login.
 settings-welcome-show = Ver
 tv-play-on-tv = Tocar na TV
-tv-help = Abra o ytm-rs no Fire TV Stick ou na Android TV. A TV e este celular precisam estar no mesmo Wi-Fi.
+tv-help = Abra o flowplay no Fire TV Stick ou na Android TV. A TV e este celular precisam estar no mesmo Wi-Fi.
 tv-looking = Procurando TVs no seu Wi-Fi…
 tv-none-found = Nenhuma TV encontrada
 tv-search-again = Procurar de novo
@@ -173,7 +173,7 @@ tv-queue = A seguir na TV
 tv-be-a-tv = Usar este aparelho como TV
 tv-be-a-tv-desc = Celulares no mesmo Wi-Fi encontram ele e tocam nele.
 tv-ready = Pronto para tocar
-tv-ready-steps = No celular, abra o ytm-rs, toque no botão de TV no topo do Início e escolha { $name }. Ou aperte OK no controle para explorar aqui.
+tv-ready-steps = No celular, abra o flowplay, toque no botão de TV no topo do Início e escolha { $name }. Ou aperte OK no controle para explorar aqui.
 tv-waiting = Esperando um celular
 tv-phones = { $count ->
     [one] 1 celular conectado

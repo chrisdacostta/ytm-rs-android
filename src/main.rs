@@ -181,7 +181,7 @@ fn run(
     let background = std::env::var_os("YTM_BACKGROUND").is_some();
     ui::init_titlebar(&data_dir());
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("YT Music")
+        .with_title("flowplay")
         .with_app_id("ytm-rs")
         .with_inner_size(DEFAULT_SIZE)
         // `YTM_PHONE=1` tries the phone layout out, in a window as narrow as a phone.

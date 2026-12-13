@@ -156,7 +156,7 @@ settings-welcome-again = Welcome screen
 settings-welcome-again-desc = The screen shown on the first start, with sign-in.
 settings-welcome-show = Show
 tv-play-on-tv = Play on TV
-tv-help = Open ytm-rs on your Fire TV Stick or Android TV. The TV and this phone need to be on the same Wi-Fi.
+tv-help = Open flowplay on your Fire TV Stick or Android TV. The TV and this phone need to be on the same Wi-Fi.
 tv-looking = Looking for TVs on your Wi-Fi…
 tv-none-found = No TV found
 tv-search-again = Search again
@@ -173,7 +173,7 @@ tv-queue = Up next on the TV
 tv-be-a-tv = Use this device as a TV
 tv-be-a-tv-desc = Phones on the same Wi-Fi can find it and play on it.
 tv-ready = Ready to play
-tv-ready-steps = On your phone, open ytm-rs, tap the TV button at the top of Home and pick { $name }. Or press OK on the remote to look around here.
+tv-ready-steps = On your phone, open flowplay, tap the TV button at the top of Home and pick { $name }. Or press OK on the remote to look around here.
 tv-waiting = Waiting for a phone
 tv-phones = { $count ->
     [one] 1 phone connected

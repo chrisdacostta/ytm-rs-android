@@ -1,4 +1,4 @@
-//! The app's own look, drawn rather than shipped: the logo as shapes, the covers for
+//! The app's own look: the flowplay symbol and name, the covers for
 //! walls of them, and the small timing helpers their entrances use.
 
 use egui::{Color32, Rect, vec2};
@@ -23,28 +23,40 @@ pub(super) fn ease(t: f64, start: f64, len: f64) -> f32 {
     1.0 - (1.0 - x).powi(3)
 }
 
-/// The app's logo (the classic one, as on the launcher), drawn as shapes so it's sharp
-/// at any size: `width` is the red shape's width, centred on `c`.
+/// The flowplay symbol, as on the launcher: `width` is its height and about its width, centred on `c`.
 pub(super) fn logo(painter: &egui::Painter, c: egui::Pos2, width: f32, alpha: f32) {
-    let k = width / 240.0;
-    let at = |x: f32, y: f32| c + vec2((x - 128.0) * k, (y - 128.0) * k);
-    let red = Color32::from_rgb(0xFF, 0x00, 0x00).gamma_multiply(alpha);
-    let white = Color32::WHITE.gamma_multiply(alpha);
-    painter.rect_filled(Rect::from_min_max(at(8.0, 43.0), at(248.0, 213.0)), 41.0 * k, red);
-    for x in [94.5, 161.5] {
-        painter.circle_filled(at(x, 97.5), 15.0 * k, white);
+    let tex = brand_texture(painter.ctx(), "flowplay-symbol", SYMBOL);
+    let rect = Rect::from_center_size(c, vec2(width, width));
+    painter.image(tex.id(), rect, FULL_UV, Color32::WHITE.gamma_multiply(alpha));
+}
+
+/// The lowercase "flowplay" name in the brand's lettering, `height` tall from `left` and tinted `color`
+/// (white on dark pages, the text colour on light ones). Returns where it went.
+pub(super) fn wordmark(painter: &egui::Painter, left: egui::Pos2, height: f32, color: Color32) -> Rect {
+    let tex = brand_texture(painter.ctx(), "flowplay-wordmark", WORDMARK);
+    let [w, h] = tex.size();
+    let rect = Rect::from_min_size(left - vec2(0.0, height / 2.0), vec2(height * w as f32 / h as f32, height));
+    painter.image(tex.id(), rect, FULL_UV, color);
+    rect
+}
+
+const SYMBOL: &[u8] = include_bytes!("../../assets/brand/symbol.png");
+const WORDMARK: &[u8] = include_bytes!("../../assets/brand/wordmark.png");
+const FULL_UV: Rect = Rect { min: egui::Pos2::ZERO, max: egui::pos2(1.0, 1.0) };
+
+/// A brand picture, decoded once; mipmapped so it stays smooth when drawn small.
+fn brand_texture(ctx: &egui::Context, name: &'static str, png: &[u8]) -> egui::TextureHandle {
+    let key = egui::Id::unique(("brand-texture", name));
+    if let Some(tex) = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        return tex;
     }
-    // The smile: an arc of the circle through its ends and its lowest point.
-    let (centre, r) = ((128.0, 121.55), 48.95);
-    let (a0, a1) = ((143.0_f32 - 121.55).atan2(172.0 - 128.0), (143.0_f32 - 121.55).atan2(84.0 - 128.0));
-    let pts: Vec<_> = (0..=32).map(|i| {
-        let a = a0 + (a1 - a0) * i as f32 / 32.0;
-        at(centre.0 + r * a.cos(), centre.1 + r * a.sin())
-    }).collect();
-    let (first, last) = (pts[0], pts[pts.len() - 1]);
-    painter.add(egui::Shape::line(pts, egui::Stroke::new(17.0 * k, white)));
-    painter.circle_filled(first, 8.5 * k, white);
-    painter.circle_filled(last, 8.5 * k, white);
+    let image = image::load_from_memory(png).map(|i| i.to_rgba8()).unwrap_or_default();
+    let size = [image.width() as usize, image.height() as usize];
+    let color = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+    let options = egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear));
+    let tex = ctx.load_texture(name, color, options);
+    ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
+    tex
 }
 
 /// Album and song covers from Home, for the walls of covers (the welcome's, the TV's): what the app already loads

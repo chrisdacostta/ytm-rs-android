@@ -141,10 +141,8 @@ pub(super) fn top_bar(app: &mut App, ui: &mut Ui) {
 pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::hover());
     let logo = Rect::from_center_size(row.left_center() + vec2(13.0, 0.0), vec2(26.0, 26.0));
-    let png = crate::appicon::get("official").png(64);
-    egui::Image::from_bytes("bytes://mobile-music-logo.png", png).paint_at(ui, logo);
-    ui.painter().text(logo.right_center() + vec2(5.0, 0.0), Align2::LEFT_CENTER,
-        "Music", theme::bold(19.0), theme::text());
+    super::brand::logo(ui.painter(), logo.center(), 26.0, 1.0);
+    super::brand::wordmark(ui.painter(), logo.right_center() + vec2(6.0, 0.0), 21.0, theme::text());
 
     let slot = |index: f32| Rect::from_center_size(row.right_center() - vec2((index + 0.5) * 46.0, 0.0), vec2(46.0, row.height()));
     let account = slot(0.0);

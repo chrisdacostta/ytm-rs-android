@@ -112,7 +112,7 @@ fn welcome(app: &mut App, ctx: &egui::Context) {
         let (a, dy) = rise(0.35);
         let head_y = google.top() - 150.0 + dy;
         logo(ui.painter(), pos2(inner.left() + 22.0, head_y), 44.0, a);
-        ui.painter().text(pos2(inner.left() + 54.0, head_y), Align2::LEFT_CENTER, "ytm-rs", theme::bold(18.0), theme::text().gamma_multiply(a));
+        super::brand::wordmark(ui.painter(), pos2(inner.left() + 54.0, head_y), 22.0, theme::text().gamma_multiply(a));
         let (a, dy) = rise(0.45);
         ui.painter().text(pos2(inner.left(), head_y + 46.0 + dy), Align2::LEFT_CENTER, crate::tr!("welcome-title"), theme::bold(32.0), theme::text().gamma_multiply(a));
         let (a, dy) = rise(0.55);

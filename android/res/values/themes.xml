@@ -4,5 +4,5 @@
     <style name="Theme.Ytm" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
     </style>
-    <color name="launch_background">#FF0C0A0E</color>
+    <color name="launch_background">#FF08111F</color>
 </resources>

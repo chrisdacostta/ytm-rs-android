@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=YT Music
+Name=flowplay
 GenericName=Music Player
-Comment=Native YouTube Music client
+Comment=Play fluido: a native YouTube Music player
 Exec=ytm-rs %u
 Icon=ytm-rs
 Terminal=false
