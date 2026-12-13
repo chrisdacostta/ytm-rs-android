@@ -19,7 +19,6 @@ mod dialogs;
 mod find;
 #[cfg_attr(target_os = "android", path = "../android/ui_hotkeys.rs")]
 mod hotkeys;
-#[cfg(target_os = "android")]
 mod mobile;
 mod integrations;
 mod jam;
@@ -48,7 +47,6 @@ mod stats;
 mod social;
 mod social_talk;
 mod headphones;
-#[cfg(target_os = "android")]
 mod home_panel;
 mod brand;
 #[cfg(target_os = "android")]
@@ -1972,7 +1970,9 @@ fn vertical_scroll() -> egui::ScrollArea {
 }
 
 fn phone_portrait(screen: egui::Rect) -> bool {
-    cfg!(target_os = "android") && screen.width() < 670.0 && screen.height() >= 390.0
+    // `YTM_PHONE=1` lays a narrow desktop window out as a phone, to try the phone's pages
+    // out (and take their pictures) without a device.
+    (cfg!(target_os = "android") || dev_var("YTM_PHONE").is_some()) && screen.width() < 670.0 && screen.height() >= 390.0
 }
 
 fn window_refocused(was_focused: &mut bool, focused: bool) -> bool {
@@ -2005,7 +2005,6 @@ impl eframe::App for App {
         }
         self.sync_look();
         self.pump(ctx, now);
-        #[cfg(target_os = "android")]
         mobile::take_search(self);
         asked::take(self, ctx);
         self.sync_sleep();
@@ -2365,7 +2364,6 @@ impl eframe::App for App {
             // The top of the window, down to the search box's row: what's on it comes after.
             titlebar::drag_area(ui, egui::Rect::from_min_size(screen.min, egui::vec2(screen.width(), titlebar::HEIGHT)), "main");
         }
-        #[cfg(target_os = "android")]
         if phone && !self.fullscreen && !self.np_open {
             egui::Panel::bottom("phone-navigation").exact_size(55.0).resizable(false)
                 .frame(egui::Frame::new().fill(theme::panel(1.0)))
@@ -2413,7 +2411,6 @@ impl eframe::App for App {
                         floating_slot = Some(ui.max_rect());
                         return;
                     }
-                    #[cfg(target_os = "android")]
                     if phone {
                         if !tv::phone_bar(self, ui) {
                             mobile::player(self, ui);
@@ -2520,8 +2517,7 @@ impl eframe::App for App {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(sheet.0).corner_radius(egui::CornerRadius { nw: sheet.1, ne: 0, sw: 0, se: 0 }).inner_margin(egui::Margin { left: if phone { 12 } else { 28 }, right: 0, top: if phone && self.page == Page::Home { 3 } else { titlebar::top_margin(14, 42.0) }, bottom: 0 }))
                 .show(ui, |ui| {
-                    #[cfg(target_os = "android")]
-                    if phone || self.page == Page::Settings {
+                    if phone || cfg!(target_os = "android") && self.page == Page::Settings {
                         self.page_insets = [0.0, 0.0];
                         if self.page != Page::Home {
                             mobile::top_bar(self, ui);

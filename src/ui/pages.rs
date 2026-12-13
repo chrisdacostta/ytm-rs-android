@@ -540,7 +540,6 @@ fn selection_bar(app: &mut App, ctx: &egui::Context, page: &Page, area: Rect) {
 fn home(app: &mut App, ui: &mut Ui, now: f64) {
     // A phone held upright: its own header and a sideways row of mood chips.
     let phone = super::phone_portrait(ui.ctx().content_rect());
-    #[cfg(target_os = "android")]
     if phone {
         super::mobile::home_header(app, ui);
         super::home_panel::panel(app, ui);
@@ -550,7 +549,6 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     {
         ui.add_space(6.0);
         if phone {
-            #[cfg(target_os = "android")]
             super::mobile::home_chips(ui, &h.chips, &mut app.actions);
         } else {
             let g = arrive::group(ui, "home-chips");

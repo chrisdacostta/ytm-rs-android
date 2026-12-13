@@ -17,6 +17,15 @@ pub(super) fn take_search(app: &mut App) {
     }
 }
 
+/// The system's search screen (Android); a window trying the phone layout out goes to
+/// the search page instead.
+#[cfg(not(target_os = "android"))]
+pub(super) fn open_search(ctx: egui::Context) {
+    *SEARCH.lock().unwrap() = Some(String::new());
+    ctx.request_repaint();
+}
+
+#[cfg(target_os = "android")]
 pub(super) fn open_search(ctx: egui::Context) {
     let light = theme::light();
     std::thread::spawn(move || {
@@ -35,6 +44,7 @@ pub(super) fn open_search(ctx: egui::Context) {
 /// always a click for the menus' own check. Runs before the frame's widgets, so a tap on
 /// another item's ⋮ still opens that one's menu. A tap on the open menu's own button is
 /// left to it, as it closes its menu itself.
+#[cfg(target_os = "android")]
 pub(super) fn close_menus_on_tap_outside(ctx: &egui::Context) {
     #[derive(Clone, Copy, Default)]
     struct Taps {
@@ -177,7 +187,10 @@ pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
 }
 
 pub(super) fn home_chips(ui: &mut Ui, chips: &[Chip], actions: &mut Vec<Action>) {
-    use egui::scroll_area::{ScrollBarVisibility, ScrollSource, State};
+    use egui::scroll_area::{ScrollBarVisibility, ScrollSource};
+    #[cfg(target_os = "android")]
+    use egui::scroll_area::State;
+    #[cfg(target_os = "android")]
     use super::touch_scroll;
 
     const GAP: f32 = 8.0;
@@ -189,9 +202,12 @@ pub(super) fn home_chips(ui: &mut Ui, chips: &[Chip], actions: &mut Vec<Action>)
     let width = widths.iter().sum::<f32>() + GAP * chips.len().saturating_sub(1) as f32;
     let salt = egui::Id::unique("mobile-home-chips");
     let id = ui.make_persistent_id(egui::IdSalt::new(salt));
+    #[cfg_attr(not(target_os = "android"), expect(unused_mut))]
     let mut area = egui::ScrollArea::horizontal().id_salt(salt)
         .scroll_source(ScrollSource::SCROLL_BAR | ScrollSource::MOUSE_WHEEL)
         .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden);
+    // A finger drags the row sideways (Android hands the app touches, not wheel turns).
+    #[cfg(target_os = "android")]
     if let Some(dx) = touch_scroll::take_delta(ui.ctx(), id) {
         let current = State::load(ui.ctx(), id).map_or(0.0, |state| state.clamped_offset().x);
         let next = (current - dx).clamp(0.0, (width - viewport).max(0.0));
@@ -214,9 +230,13 @@ pub(super) fn home_chips(ui: &mut Ui, chips: &[Chip], actions: &mut Vec<Action>)
             }
         }
     }));
+    #[cfg(target_os = "android")]
     if width > out.inner_rect.width() + 0.5 {
         touch_scroll::register(ui, id, out.inner_rect);
     }
+    // Elsewhere (a window trying the phone layout out), the wheel scrolls it.
+    #[cfg(not(target_os = "android"))]
+    let _ = (out, id, viewport, width);
 }
 
 fn button(ui: &mut Ui, rect: Rect, glyph: char, name: &str, active: bool) -> bool {
@@ -273,6 +293,7 @@ pub(super) fn player(app: &mut App, ui: &mut Ui) {
     }
 }
 
+#[cfg(target_os = "android")]
 pub(super) fn system_back(app: &mut App, ctx: &egui::Context) {
     if egui::Popup::is_any_open(ctx) {
         egui::Popup::close_all(ctx);
