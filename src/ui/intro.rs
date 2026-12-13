@@ -7,11 +7,8 @@ use egui::{Align2, Color32, Key, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 use super::{App, brand, widgets};
 use crate::theme;
 
-/// The brand's own colours: the tour looks the same in every theme.
-const NAVY: Color32 = Color32::from_rgb(0x08, 0x11, 0x1F);
-const LIME: Color32 = Color32::from_rgb(0xC6, 0xFF, 0x3D);
-const CYAN: Color32 = Color32::from_rgb(0x16, 0xC6, 0xD0);
-const DIM: Color32 = Color32::from_rgb(0x9A, 0xA8, 0xBC);
+// The brand's own colours: the tour looks the same in every theme.
+use brand::{CYAN, DIM, LIME, backdrop, glow};
 
 /// The screens are 400 × 860 points.
 const SHOT: Vec2 = vec2(400.0, 860.0);
@@ -286,52 +283,6 @@ fn galley(ui: &Ui, text: &str, font: egui::FontId, color: Color32, width: f32, a
 
 fn text_width(ui: &Ui, text: &str, px: f32) -> f32 {
     ui.painter().layout_no_wrap(text.to_owned(), theme::semibold(px), Color32::WHITE).size().x
-}
-
-/// Navy, with soft light and slow waves across the bottom: the brand's sheet.
-fn backdrop(ui: &Ui, screen: Rect, t: f32) {
-    let p = ui.painter();
-    p.rect_filled(screen, 0.0, NAVY);
-    glow(ui, screen.right_top() + vec2(-screen.width() * 0.1, screen.height() * 0.05), screen.width().max(screen.height()) * 0.55, theme::with_alpha(CYAN, 0.14));
-    glow(ui, screen.left_bottom() + vec2(screen.width() * 0.15, -screen.height() * 0.1), screen.width().max(screen.height()) * 0.5, theme::with_alpha(LIME, 0.07));
-    for (k, (color, alpha)) in [(LIME, 0.16), (CYAN, 0.12), (Color32::WHITE, 0.05)].into_iter().enumerate() {
-        let k = k as f32;
-        let base = screen.bottom() - screen.height() * (0.16 + 0.05 * k);
-        let pts: Vec<Pos2> = (0..=64)
-            .map(|i| {
-                let x = screen.left() + screen.width() * i as f32 / 64.0;
-                let a = x / screen.width() * std::f32::consts::TAU * (1.2 + 0.3 * k) + t * (0.35 + 0.1 * k) + k;
-                pos2(x, base + a.sin() * screen.height() * 0.025)
-            })
-            .collect();
-        p.add(egui::Shape::line(pts, egui::Stroke::new(1.5, theme::with_alpha(color, alpha))));
-    }
-}
-
-/// A soft round light: `color` in the middle, fading out to nothing at `radius`.
-fn glow(ui: &Ui, c: Pos2, radius: f32, color: Color32) {
-    let mut mesh = egui::Mesh::default();
-    mesh.colored_vertex(c, color);
-    let n = 48;
-    for ring in 1..=3 {
-        let f = ring as f32 / 3.0;
-        // Falls off smoothly: most of the light near the middle.
-        let a = (1.0 - f).powi(2);
-        for i in 0..n {
-            let ang = i as f32 / n as f32 * std::f32::consts::TAU;
-            mesh.colored_vertex(c + vec2(ang.cos(), ang.sin()) * radius * f, color.gamma_multiply(a));
-        }
-    }
-    for i in 0..n as u32 {
-        let j = (i + 1) % n as u32;
-        mesh.add_triangle(0, 1 + i, 1 + j);
-        for ring in 0..2u32 {
-            let (a, b) = (1 + ring * n as u32, 1 + (ring + 1) * n as u32);
-            mesh.add_triangle(a + i, a + j, b + i);
-            mesh.add_triangle(a + j, b + j, b + i);
-        }
-    }
-    ui.painter().add(egui::Shape::mesh(mesh));
 }
 
 /// The phone: a dark body with rounded corners, the screen inside it.

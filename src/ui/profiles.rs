@@ -5,7 +5,7 @@
 
 use egui::{Align2, Color32, Key, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use super::brand::{ease, gradient, logo, since, tile_colour};
+use super::brand::{LIME, backdrop, ease, logo, since, tile_colour, wordmark};
 use super::tv::{self, Saved};
 use super::{App, dpad, widgets};
 use crate::theme::{self, icon};
@@ -26,11 +26,6 @@ fn sorted(app: &App) -> Vec<(String, Saved)> {
     let mut all: Vec<(String, Saved)> = tv::load_accounts(app.backend.data_dir()).into_iter().collect();
     all.sort_by(|a, b| a.1.name.to_lowercase().cmp(&b.1.name.to_lowercase()).then(a.0.cmp(&b.0)));
     all
-}
-
-/// Whether there's anyone to pick: else the TV goes straight in.
-pub(super) fn any(app: &App) -> bool {
-    !tv::load_accounts(app.backend.data_dir()).is_empty()
 }
 
 /// A sign-in made on the TV for a new profile: it becomes one, and is in use.
@@ -98,14 +93,31 @@ pub(super) fn picker(app: &mut App, ui: &mut Ui) {
     let safe = ctx.content_rect();
     let accent = app.accent_color();
     let p = ui.painter().clone();
-    p.rect_filled(full, 0.0, Color32::from_rgb(10, 9, 12));
-    gradient(&p, full, Color32::from_rgb(24, 18, 30), Color32::from_rgb(8, 7, 10));
-    // As on the opening screen: one unit is a point on a 960×540 screen.
+    let _ = accent;
+    // The brand's navy and waves, whatever the theme: it's the TV's front door.
+    backdrop(ui, full, ui.input(|i| i.time) as f32);
+    // One unit is a point on a 960×540 screen (a 1080p TV at its usual density).
     let k = (safe.height() / 540.0).min(safe.width() / 960.0).max(0.4);
     let t = since(&ctx, "tv-profiles", 1.0);
     let a = ease(t, 0.0, 0.5);
     let white = |alpha: f32| Color32::from_white_alpha((alpha * 255.0 * a) as u8);
-    logo(&p, pos2(safe.left() + 58.0 * k + 16.0 * k, safe.top() + 44.0 * k), 28.0 * k, a);
+    // Clear of the edges some TVs crop.
+    let (mx, my) = (58.0 * k, 32.0 * k);
+    let mark = pos2(safe.left() + mx + 14.0 * k, safe.top() + my + 14.0 * k);
+    logo(&p, mark, 30.0 * k, a);
+    wordmark(&p, mark + vec2(22.0 * k, 0.0), 20.0 * k, Color32::WHITE.gamma_multiply(a));
+    // A new version, at the top right: ▲ on the remote gets it.
+    let up = ctx.input(|i| i.key_pressed(Key::ArrowUp));
+    if let Some(line) = tv::update_line(&ctx) {
+        if up {
+            tv::start_update(&ctx);
+        }
+        let g = p.layout_no_wrap(line, theme::semibold(14.0 * k), theme::on_fill(LIME));
+        let pill = Rect::from_min_size(pos2(safe.right() - mx - g.size().x - 54.0 * k, safe.top() + my), vec2(g.size().x + 54.0 * k, 34.0 * k));
+        p.rect_filled(pill, 17.0 * k, LIME.gamma_multiply(a));
+        widgets::icon_at(ui, pos2(pill.left() + 20.0 * k, pill.center().y), icon::DOWNLOAD, 16.0 * k, theme::on_fill(LIME));
+        p.galley(pos2(pill.left() + 36.0 * k, pill.center().y - g.size().y / 2.0), g, theme::on_fill(LIME));
+    }
     let title = if app.tv.removing { crate::tr!("tv-profiles-remove") } else { crate::tr!("tv-profiles-title") };
     p.text(pos2(safe.center().x, safe.top() + safe.height() * 0.24), Align2::CENTER_CENTER, title, theme::bold(36.0 * k), white(1.0));
 
@@ -115,7 +127,7 @@ pub(super) fn picker(app: &mut App, ui: &mut Ui) {
         tiles.push(Pick::Guest);
         tiles.push(Pick::Add);
     }
-    let size = 112.0 * k;
+    let size = 128.0 * k;
     let gap = 36.0 * k;
     let label_h = 40.0 * k;
     // As many to a row as fit; the rest below.
@@ -179,7 +191,7 @@ pub(super) fn picker(app: &mut App, ui: &mut Ui) {
             Pick::Manage => {}
         }
         if lit {
-            p.rect_stroke(face.expand(4.0 * k), radius + 4.0 * k, Stroke::new(3.0 * k, Color32::WHITE), StrokeKind::Outside);
+            p.rect_stroke(face.expand(4.0 * k), radius + 4.0 * k, Stroke::new(3.0 * k, LIME), StrokeKind::Outside);
         }
         p.text(pos2(rect.center().x, rect.bottom() + 24.0 * k), Align2::CENTER_CENTER, &label,
             if lit { theme::semibold(17.0 * k) } else { theme::regular(17.0 * k) }, white(if lit { 1.0 } else { 0.7 }));
@@ -200,18 +212,41 @@ pub(super) fn picker(app: &mut App, ui: &mut Ui) {
         let pill = Rect::from_center_size(pos2(safe.center().x, y), vec2(g.size().x + 48.0 * k, 38.0 * k));
         let r = widgets::named(ui.interact(pill, ui.scope_id().with("tv-profiles-manage"), Sense::click()), text);
         let lit = r.has_focus() || r.hovered();
-        p.rect_filled(pill, pill.height() / 2.0, if lit { Color32::WHITE } else { white(0.12) });
-        p.galley(pill.center() - g.size() / 2.0, g, if lit { Color32::BLACK } else { white(0.85) });
+        p.rect_filled(pill, pill.height() / 2.0, if lit { LIME } else { white(0.12) });
+        p.galley(pill.center() - g.size() / 2.0, g, if lit { theme::on_fill(LIME) } else { white(0.85) });
         if r.clicked() {
             picked = Some(Pick::Manage);
         }
     }
-    // How to bring a phone's account, under everything.
-    p.text(pos2(safe.center().x, safe.bottom() - 48.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-profile-hint"),
+    // Under everything: how a phone plays here, and how it brings its account.
+    let phones: Vec<String> = app.tv.phones().iter().map(|n| (*n).to_owned()).collect();
+    let cast = match (app.tv.receiver_error(), phones.as_slice()) {
+        (Some(e), _) => crate::tr!("tv-busy", error = e),
+        (None, []) => crate::tr!("tv-profiles-phone", name = app.tv.name()),
+        (None, [one]) => crate::tr!("tv-phone-connected", name = one.as_str()),
+        (None, many) => crate::tr!("tv-phones", count = many.len() as i64),
+    };
+    let fy = safe.bottom() - my - 34.0 * k;
+    let g = p.layout_no_wrap(cast, theme::semibold(15.0 * k), white(0.85));
+    let x = safe.center().x - (g.size().x + 28.0 * k) / 2.0;
+    widgets::icon_at(ui, pos2(x + 9.0 * k, fy), icon::CAST, 18.0 * k, if phones.is_empty() { white(0.6) } else { LIME.gamma_multiply(a) });
+    p.galley(pos2(x + 28.0 * k, fy - g.size().y / 2.0), g, Color32::WHITE);
+    p.text(pos2(safe.center().x, fy + 26.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-profile-hint"),
         theme::regular(14.0 * k), white(0.55));
     if app.tv.signing_in() {
-        p.text(pos2(safe.center().x, safe.bottom() - 76.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-profile-signing-in"),
+        p.text(pos2(safe.center().x, fy - 30.0 * k), Align2::CENTER_CENTER, crate::tr!("tv-profile-signing-in"),
             theme::semibold(15.0 * k), white(0.9));
+    }
+    // A phone or tablet made a TV goes back by touch; a real TV stays one.
+    if !tv::is_tv(app) {
+        let exit = Rect::from_min_size(pos2(safe.right() - mx - 170.0 * k, safe.bottom() - my - 40.0 * k), vec2(170.0 * k, 36.0 * k));
+        let r = widgets::named(ui.interact(exit, ui.scope_id().with("tv-exit"), Sense::click()), crate::tr!("tv-exit"));
+        p.rect_filled(exit, 18.0 * k, white(if r.is_pointer_button_down_on() { 0.2 } else { 0.1 }));
+        p.text(exit.center(), Align2::CENTER_CENTER, crate::tr!("tv-exit"), theme::semibold(13.0 * k), white(1.0));
+        if r.clicked() {
+            app.tv.receiver_setting = Some(false);
+            app.tv.picking = false;
+        }
     }
     if t < 1.0 {
         ctx.request_repaint();
