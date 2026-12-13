@@ -161,6 +161,17 @@ def main():
     ImageDraw.Draw(banner).text((266, 212), "PLAY FLUIDO", font=font, fill=(143, 200, 214, 255))
     banner.convert("RGB").save(res / "drawable-xhdpi/tv_banner.png", optimize=True)
 
+    # The flowplay theme's card in Settings › Appearance: its navy, its glow, the symbol.
+    card = gradient((480, 300), (12, 30, 48), DARK)
+    halo = Image.new("RGBA", (480, 300))
+    ImageDraw.Draw(halo).ellipse((260, -120, 620, 160), fill=(22, 198, 208, 46))
+    ImageDraw.Draw(halo).ellipse((60, 40, 300, 280), fill=LIME + (34,))
+    card.alpha_composite(halo.filter(ImageFilter.GaussianBlur(50)))
+    place(card, sym, 120, (150, 150), haze=0.7)
+    w = word.resize((int(word.width * 52 / word.height), 52), Image.LANCZOS)
+    card.alpha_composite(w, (222, 124))
+    card.convert("RGB").save(ROOT / "assets/themes/covers/flowplay.jpg", quality=90)
+
 
 if __name__ == "__main__":
     main()

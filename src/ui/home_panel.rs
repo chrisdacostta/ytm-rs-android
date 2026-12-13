@@ -124,8 +124,8 @@ fn pick_up(app: &mut App, ui: &mut Ui, accent: Color32) {
         }
     }
     let button = Rect::from_center_size(pos2(rect.right() - 34.0, rect.center().y), vec2(40.0, 40.0));
-    ui.painter().circle_filled(button.center(), 20.0, accent);
-    widgets::icon_at(ui, button.center(), if playing { icon::PAUSE } else { icon::PLAY }, 18.0, Color32::WHITE);
+    let glyph = widgets::accent_fill(ui.painter(), button, 20.0, accent, 0.0);
+    widgets::icon_at(ui, button.center(), if playing { icon::PAUSE } else { icon::PLAY }, 18.0, glyph);
     let left = art.right() + 12.0;
     let w = (button.left() - 10.0 - left).max(40.0);
     widgets::text_at(ui, pos2(left, rect.top() + 13.0), crate::tr!("home-pick-up"), theme::semibold(11.5), accent, w);

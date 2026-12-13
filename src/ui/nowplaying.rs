@@ -312,8 +312,8 @@ fn phone_icon(ui: &mut Ui, hit: Rect, glyph: char, label: &str, on: Option<bool>
     let active = on == Some(true);
     let mut color = if on == Some(false) { theme::text_dim() } else { theme::text() };
     if let Some(fill) = fill {
-        ui.painter().circle_filled(hit.center(), hit.width() * if response.is_pointer_button_down_on() { 0.46 } else { 0.5 }, fill);
-        color = if fill.to_array()[..3].iter().map(|&c| u16::from(c)).sum::<u16>() > 450 { Color32::BLACK } else { Color32::WHITE };
+        let r = hit.width() * if response.is_pointer_button_down_on() { 0.46 } else { 0.5 };
+        color = widgets::accent_fill(ui.painter(), Rect::from_center_size(hit.center(), Vec2::splat(2.0 * r)), r, fill, 0.0);
     } else if active {
         ui.painter().circle_filled(hit.center_bottom() - vec2(0.0, 4.0), 2.0, theme::text());
     }

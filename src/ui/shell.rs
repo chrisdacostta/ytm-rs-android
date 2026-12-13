@@ -2317,9 +2317,8 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             theme::text()
         }
         PlayButton::Accent => {
-            let a = app.accent_color();
-            ui.painter().circle_filled(center, 23.0 * scale, a);
-            theme::on_fill(a)
+            let r = 23.0 * scale;
+            widgets::accent_fill(ui.painter(), Rect::from_center_size(center, Vec2::splat(2.0 * r)), r, app.accent_color(), 0.0)
         }
     };
     let morph = theme::anim_bool(ui.ctx(), "play-morph", playing || app.buffering, 0.18);

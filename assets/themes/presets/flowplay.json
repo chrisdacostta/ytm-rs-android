@@ -1,0 +1,37 @@
+{
+  "id": "flowplay",
+  "name": "flowplay",
+  "creators": ["flowplay"],
+  "blurb": "The app's own look: deep navy, lime controls with a lime-to-cyan glow, rounded everything.",
+  "source": "flowplay",
+  "accent": "#C6FF3D",
+  "accent_light": "#39E65C",
+  "background": { "mode": "kawarp", "solid": "#08111F", "solid_light": "#F5F7FA", "np_dim": 0.8, "scrim": 0.35 },
+  "lyrics": {
+    "rem": 16,
+    "opacity_transition": { "secs": 0.195 },
+    "blur_transition": { "secs": 0.35 }
+  },
+  "cover": { "radius": 16, "shadow": 0.55, "shadow_blur": 60 },
+  "now_playing": { "title_align": "left", "title_px": 28, "artist_px": 17 },
+  "chrome": { "bar_height": 86, "bar_radius": 20, "bar_margin": [14, 14] },
+  "app": {
+    "page_bg": "solid",
+    "sidebar": "glass",
+    "bar_alpha": 0.85,
+    "nav": "accent",
+    "chip": "accent",
+    "chip_radius": 17,
+    "card_radius": 12,
+    "thumb_radius": 8,
+    "panel_radius": 18,
+    "search_radius": 22,
+    "menu_color": "#142237",
+    "text_color": "#FFFFFF",
+    "text_dim": "#9AA8BC",
+    "accent_controls": true,
+    "page_wash": [0.16, 460],
+    "page_wash_color": "#16C6D0",
+    "controls": { "accent_primary": true, "gradient": ["#C6FF3D", "#39E65C", "#16C6D0"] }
+  }
+}

@@ -803,7 +803,8 @@ fn contrast(a: Color32, b: Color32) -> f32 {
 
 /// Text and icons on a fill of this colour: dark or white, whichever reads better.
 pub fn on_fill(fill: Color32) -> Color32 {
-    let dark = Color32::from_gray(15);
+    // flowplay's text on its lime: a deep ink, never white.
+    let dark = Color32::from_rgb(0x11, 0x18, 0x27);
     if contrast(dark, fill) > contrast(Color32::WHITE, fill) { dark } else { Color32::WHITE }
 }
 
@@ -1948,7 +1949,8 @@ mod tests {
 
     #[test]
     fn glyphs_on_accents_take_the_better_contrast() {
-        let dark = Color32::from_gray(15);
+        let dark = Color32::from_rgb(0x11, 0x18, 0x27);
+        assert_eq!(on_fill(Color32::from_rgb(0xc6, 0xff, 0x3d)), dark);
         assert_eq!(on_fill(Color32::from_rgb(0xff, 0xb0, 0x00)), dark);
         assert_eq!(on_fill(Color32::from_rgb(0x1d, 0xb9, 0x54)), dark);
         assert_eq!(on_fill(Color32::from_rgb(0x20, 0x20, 0x60)), Color32::WHITE);

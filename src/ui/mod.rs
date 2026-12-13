@@ -1367,7 +1367,7 @@ impl App {
             accent: theme::RED,
             // Dev hook: YTM_THEME=<preset id> tries a theme without saving it.
             // The old "Classic theme" switch is the Classic theme now.
-            theme_id: std::env::var("YTM_THEME").ok().or_else(|| get("default_theme").filter(|v| v == "1").map(|_| "classic".to_owned())).or_else(|| get("theme")).unwrap_or_else(|| crate::preset::DEFAULT_ID.to_owned()),
+            theme_id: std::env::var("YTM_THEME").ok().or_else(|| get("default_theme").filter(|v| v == "1").map(|_| "classic".to_owned())).or_else(|| get("theme").map(|t| flowplay_theme(t, get("flowplay_theme").is_some()))).unwrap_or_else(|| crate::preset::DEFAULT_ID.to_owned()),
             chrome_applied: None,
             // Dev hook: YTM_APPEARANCE=light|dark|system tries a mode without saving it.
             appearance: theme::Appearance::from_key(&dev_var("YTM_APPEARANCE").map(str::to_owned).or_else(|| get("appearance")).unwrap_or_default()),
@@ -2262,6 +2262,13 @@ impl eframe::App for App {
         }
         let accent = self.accent_color();
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent"), accent));
+        // The main buttons' gradient is the theme's: an accent of one's own fills them flat.
+        let gradient: Vec<Color32> = if matches!(self.accent_source, AccentSource::Theme) {
+            look.app.controls.gradient.iter().filter_map(|c| crate::preset::hex(c)).collect()
+        } else {
+            Vec::new()
+        };
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("accent-gradient"), Arc::new(gradient)));
         // A TV opens on its wall of covers, for phones to find; OK goes into the app.
         if self.tv.receiving() && !self.tv.browsing {
             tv::screen(self, ui);
@@ -2792,6 +2799,7 @@ impl eframe::App for App {
         }
         if std::env::var_os("YTM_THEME").is_none() {
             storage.set_string("theme", self.theme_id.clone());
+            storage.set_string("flowplay_theme", b(true));
         }
         if dev_var("YTM_FONT").is_none() {
             storage.set_string("font", theme::font_choice());
@@ -3135,6 +3143,23 @@ fn without_urls(mut msg: String) -> String {
         msg.replace_range(start..end, "");
     }
     msg
+}
+
+/// The app became flowplay: who was on its old default look moves to the new one, once.
+/// After that the old look is theirs to pick again.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn flowplay_theme(saved: String, moved: bool) -> String {
+    if saved == "ytm-rs" && !moved { crate::preset::DEFAULT_ID.to_owned() } else { saved }
+}
+
+#[cfg(test)]
+mod flowplay_tests {
+    #[test]
+    fn the_old_default_look_moves_to_flowplay_once() {
+        assert_eq!(super::flowplay_theme("ytm-rs".into(), false), "flowplay");
+        assert_eq!(super::flowplay_theme("ytm-rs".into(), true), "ytm-rs");
+        assert_eq!(super::flowplay_theme("classic".into(), false), "classic");
+    }
 }
 
 #[cfg(test)]
