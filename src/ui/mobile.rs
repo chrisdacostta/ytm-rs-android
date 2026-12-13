@@ -168,9 +168,7 @@ pub(super) fn home_header(app: &mut App, ui: &mut Ui) {
     }
 
     // Play on a TV on the same Wi-Fi.
-    if button(ui, slot(3.0), icon::CAST, crate::tr!("tv-play-on-tv"), false) {
-        app.tv.open_sheet();
-    }
+    super::tv::cast_button(app, ui, slot(3.0).shrink(2.0), 21.0);
 
     let releases = slot(2.0);
     let center = releases.center();

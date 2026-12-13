@@ -73,6 +73,28 @@ pub enum Cmd {
     Seek { at: f32 },
     /// 0.0–1.0.
     Volume { volume: f32 },
+    /// A key of the phone's remote, pressed on the TV.
+    Press { key: RemoteKey },
+    /// What's typed on the phone, for the TV's search: all of it, each time it changes;
+    /// `go` searches it.
+    Type {
+        text: String,
+        #[serde(default)]
+        go: bool,
+    },
+}
+
+/// The phone's remote: the TV remote's arrows, OK, Back and Home.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteKey {
+    Up,
+    Down,
+    Left,
+    Right,
+    Ok,
+    Back,
+    Home,
 }
 
 /// One song of the TV's queue, as the phone lists it.
@@ -545,6 +567,8 @@ mod tests {
             Cmd::Seek { at: 3.0 },
             Cmd::Volume { volume: 0.5 },
             Cmd::Collection { target: Target::Album("MPRE".into()), shuffle: true },
+            Cmd::Press { key: RemoteKey::Ok },
+            Cmd::Type { text: "abba".into(), go: true },
         ];
         for c in cmds {
             let text = line(&c);
@@ -554,6 +578,8 @@ mod tests {
         }
         let toggle: Cmd = serde_json::from_str(r#"{"cmd":"toggle"}"#).unwrap();
         assert_eq!(toggle, Cmd::Toggle);
+        let up: Cmd = serde_json::from_str(r#"{"cmd":"press","key":"up"}"#).unwrap();
+        assert_eq!(up, Cmd::Press { key: RemoteKey::Up });
     }
 
     #[test]

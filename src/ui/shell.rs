@@ -1103,7 +1103,8 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
 
         // Room for the account button, and the window buttons when they're over this row;
         // in a narrow window the box gives way rather than run under them.
-        let reserve = if in_notch { 0.0 } else { 50.0 } + super::titlebar::right_gap(ui.ctx(), ui.max_rect(), 20.0);
+        let cast = if !super::dpad::on(ui.ctx()) && !app.tv.receiving() { 44.0 } else { 0.0 };
+        let reserve = if in_notch { 0.0 } else { 50.0 } + cast + super::titlebar::right_gap(ui.ctx(), ui.max_rect(), 20.0);
         let narrowest = if super::titlebar::custom() { 120.0 } else { 240.0 };
         let sl = &app.look().app.search_look;
         let (lead, width) = search_box_layout(
@@ -1288,6 +1289,12 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
             if !in_notch {
                 let (r, resp) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::click());
                 account_button(app, ui, r, resp, 18.0);
+            }
+            // Play on a TV on the same Wi-Fi, as from a phone: green while connected.
+            if !super::dpad::on(ui.ctx()) && !app.tv.receiving() {
+                ui.add_space(4.0);
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
+                super::tv::cast_button(app, ui, r, 18.0);
             }
             if app.loading {
                 ui.add_space(10.0);
