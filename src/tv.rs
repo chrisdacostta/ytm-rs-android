@@ -460,6 +460,7 @@ pub enum Status {
 /// The phone's end: a connection to one TV.
 pub struct Link {
     pub name: String,
+    addr: SocketAddr,
     writer: Arc<Mutex<Option<TcpStream>>>,
     /// Sent once connected, in order.
     pending: Arc<Mutex<Vec<Cmd>>>,
@@ -473,6 +474,7 @@ impl Link {
     pub fn connect(name: String, addr: SocketAddr, hello: Cmd, wake: Wake) -> Self {
         let me = Self {
             name,
+            addr,
             writer: Arc::default(),
             pending: Arc::new(Mutex::new(vec![hello])),
             status: Arc::new(Mutex::new(Status::Connecting)),
@@ -519,6 +521,11 @@ impl Link {
 
     pub fn status(&self) -> Status {
         self.status.lock().unwrap().clone()
+    }
+
+    /// The TV's address.
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
     }
 
     pub fn open(&self) -> bool {

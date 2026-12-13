@@ -2068,7 +2068,10 @@ impl eframe::App for App {
         for code in crate::deeplink::take() {
             self.start_hidden = None;
             self.bring_back(ctx, wayland);
-            jam::open_link(self, code);
+            match code.strip_prefix(crate::deeplink::TV) {
+                Some(tv) => tv::open_link(self, ctx, tv),
+                None => jam::open_link(self, code),
+            }
         }
         for a in std::mem::take(&mut self.actions) {
             self.apply(a);

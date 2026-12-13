@@ -1,4 +1,5 @@
-//! Jam deep links: `ytm-rs://jam/CODE` and `https://grapedjuice.github.io/ytm-rs/jam/?c=CODE`.
+//! Jam deep links: `ytm-rs://jam/CODE` and `https://grapedjuice.github.io/ytm-rs/jam/?c=CODE`;
+//! and a TV's, from the QR code on its "Add a profile" (see [`TV`]).
 //!
 //! Clicking a link launches a new process with the URL as its argument. If another
 //! instance is already running, the new one hands the code over a named pipe (a Unix
@@ -26,6 +27,9 @@ const RELAUNCH_FLAG: &str = "--relaunch";
 /// `ytm-rs://jam/CODE[/]` (any case) or the https share link with `?c=CODE`.
 pub fn parse(arg: &str) -> Option<String> {
     let arg = arg.trim().trim_matches('"');
+    if let Some(tv) = tv_link(arg) {
+        return Some(tv);
+    }
     let (scheme, rest) = arg.split_once("://")?;
     let rest = rest.split('#').next().unwrap_or("");
     if scheme.eq_ignore_ascii_case("ytm-rs") {
@@ -51,6 +55,40 @@ pub fn parse(arg: &str) -> Option<String> {
         return query_param(query, "c").and_then(normalize);
     }
     None
+}
+
+/// How a TV's link is queued: `tv:`, the TV's address, a space and its name.
+pub const TV: &str = "tv:";
+
+/// A TV's link, from the QR code on its "Add a profile": `ytm-rs://tv?a=IP&n=NAME`, or the
+/// site's page for it (`https://chrisdacostta.github.io/ytm-rs-android/tv/?a=IP&n=NAME`),
+/// which opens the first.
+fn tv_link(arg: &str) -> Option<String> {
+    let url = url::Url::parse(arg).ok()?;
+    let ours = match url.scheme() {
+        "ytm-rs" => url.host_str().is_some_and(|h| h.eq_ignore_ascii_case("tv")),
+        "https" => {
+            let path = url.path().trim_end_matches("index.html").trim_end_matches('/');
+            url.host_str() == Some("chrisdacostta.github.io") && path == "/ytm-rs-android/tv"
+        }
+        _ => false,
+    };
+    if !ours {
+        return None;
+    }
+    let (mut ip, mut name) = (None, String::new());
+    for (k, v) in url.query_pairs() {
+        match k.as_ref() {
+            "a" => ip = v.parse::<std::net::Ipv4Addr>().ok(),
+            "n" => name = v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect(),
+            _ => {}
+        }
+    }
+    let ip = ip?;
+    if name.is_empty() {
+        name = ip.to_string();
+    }
+    Some(format!("{TV}{ip} {name}"))
 }
 
 fn query_param<'a>(query: &'a str, name: &str) -> Option<&'a str> {
@@ -462,6 +500,15 @@ mod tests {
         assert_eq!(parse("YTM-RS://JAM/aBc234").as_deref(), Some("ABC234"));
         assert_eq!(parse("\"ytm-rs://jam/ABC234\"").as_deref(), Some("ABC234"));
         assert_eq!(parse("ytm-rs://jam/?c=xyz789").as_deref(), Some("XYZ789"));
+    }
+
+    #[test]
+    fn tv_link() {
+        assert_eq!(parse("ytm-rs://tv?a=192.168.0.20&n=TV%20da%20sala").as_deref(), Some("tv:192.168.0.20 TV da sala"));
+        assert_eq!(parse("https://chrisdacostta.github.io/ytm-rs-android/tv/?a=10.0.0.5&n=Quarto").as_deref(), Some("tv:10.0.0.5 Quarto"));
+        assert_eq!(parse("https://chrisdacostta.github.io/ytm-rs-android/tv/index.html?a=10.0.0.5").as_deref(), Some("tv:10.0.0.5 10.0.0.5"));
+        assert_eq!(parse("ytm-rs://tv?a=not-an-ip&n=TV"), None);
+        assert_eq!(parse("https://example.com/ytm-rs-android/tv/?a=10.0.0.5"), None);
     }
 
     #[test]

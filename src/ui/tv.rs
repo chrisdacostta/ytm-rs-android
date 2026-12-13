@@ -55,6 +55,8 @@ pub(super) struct Tv {
     pub(super) picking: bool,
     /// On the TV: picking a profile removes it.
     pub(super) removing: bool,
+    /// On the TV: "Add a profile", with its QR code, is up (`profiles`).
+    pub(super) adding: bool,
     /// On the TV: the phones that said who they are, by connection.
     phones: Vec<(u64, Phone)>,
     /// On the TV: the phone whose account it's signed in with.
@@ -360,7 +362,13 @@ fn run(app: &mut App, ctx: &egui::Context, peer: u64, cmd: Cmd) {
             app.tv.phones.push((peer, Phone { id, name }));
         }
         Cmd::Account { cookie } => match from {
-            Some(f) => use_account(app, &f.id, &f.name, Some(cookie)),
+            Some(f) => {
+                use_account(app, &f.id, &f.name, Some(cookie));
+                // From the QR code: the new profile is in, and in use.
+                if std::mem::take(&mut app.tv.adding) {
+                    enter(app, ctx);
+                }
+            }
             None => log::warn!("tv: an account from a phone that didn't say who it is"),
         },
         Cmd::Play { tracks, index, at } => {
@@ -474,12 +482,13 @@ pub(super) fn phone_action(app: &mut App, a: Action) -> Option<Action> {
     None
 }
 
-/// Connect to a TV, and hand it what the phone plays, where it is in it.
-fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
+/// Connect to a TV, and hand it what the phone plays, where it is in it, when `hand_over`.
+fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr, hand_over: bool) {
     let name_for_toast = name.clone();
     let hello = Cmd::Hello { name: device_name(), id: app.tv.my_id.clone() };
     let link = Link::connect(name, addr, hello, waker(ctx));
-    if app.current().is_some()
+    if hand_over
+        && app.current().is_some()
         && let Some((tracks, index)) = app.queue.saved()
     {
         let at = app.resume_at.unwrap_or_else(|| app.audio.status.position());
@@ -493,6 +502,33 @@ fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
     // The phone is the app again, its TV button green; that button brings back the remote.
     app.tv.sheet = false;
     app.toast(crate::tr!("tv-connecting", name = name_for_toast.as_str()));
+}
+
+/// A TV's QR code, opened on a phone (`deeplink::TV`: its address and name): connect to
+/// it and sign in with Google for it, which then makes the TV a profile.
+pub(super) fn open_link(app: &mut App, ctx: &egui::Context, link: &str) {
+    let (ip, name) = link.split_once(' ').unwrap_or((link, link));
+    let Ok(ip) = ip.parse::<std::net::IpAddr>() else { return };
+    if app.tv.receiving() {
+        return;
+    }
+    let addr = SocketAddr::new(ip, tv::CONTROL_PORT);
+    if !app.tv.link.as_ref().is_some_and(|l| l.open() && l.addr() == addr) {
+        // Only to sign the TV in: what the phone plays stays on the phone, and the TV on
+        // "Add a profile".
+        connect(app, ctx, name.to_owned(), addr, false);
+    }
+    app.tv.sheet = true;
+    sign_in_for_tv(app, ctx);
+}
+
+/// The link a TV's QR code holds: the site's page for it, which opens flowplay on the
+/// phone (or offers it, if it isn't there).
+pub(super) fn qr_link(app: &App) -> Option<String> {
+    let ip = tv::local_ip()?;
+    let mut url = url::Url::parse("https://chrisdacostta.github.io/ytm-rs-android/tv/").ok()?;
+    url.query_pairs_mut().append_pair("a", &ip.to_string()).append_pair("n", &app.tv.name);
+    Some(url.into())
 }
 
 /// Green: connected to a TV.
@@ -743,7 +779,7 @@ fn picker(app: &mut App, ui: &mut Ui, accent: Color32) {
             ui.add_space(8.0);
         }
         if let Some(f) = pick {
-            connect(app, ui.ctx(), f.name, f.addr);
+            connect(app, ui.ctx(), f.name, f.addr, true);
             return;
         }
         if scanning {
@@ -780,7 +816,7 @@ fn picker(app: &mut App, ui: &mut Ui, accent: Color32) {
             match tv::parse_addr(&app.tv.typed) {
                 Some(addr) => {
                     let name = addr.ip().to_string();
-                    connect(app, ui.ctx(), name, addr);
+                    connect(app, ui.ctx(), name, addr, true);
                     return;
                 }
                 None => app.toast(crate::tr!("tv-bad-ip")),
