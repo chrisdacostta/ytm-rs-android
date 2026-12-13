@@ -422,23 +422,28 @@ pub fn text_dim() -> Color32 {
     Color32::from_rgba_premultiplied(r, g, b, a)
 }
 
-/// Light, dark, or whichever the system uses (Settings › Appearance › Mode).
+/// Light, dark, or whichever the system uses (Settings › Appearance › Mode), or one of
+/// the flat modes: pure black (OLED screens and TVs) or pure white.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Appearance {
     #[default]
     System,
     Light,
     Dark,
+    Black,
+    White,
 }
 
 impl Appearance {
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+    pub const ALL: [Self; 5] = [Self::System, Self::Light, Self::Dark, Self::Black, Self::White];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::System => crate::tr!("ui-system"),
             Self::Light => crate::tr!("ui-mode-light"),
             Self::Dark => crate::tr!("ui-mode-dark"),
+            Self::Black => crate::tr!("ui-mode-black"),
+            Self::White => crate::tr!("ui-mode-white"),
         }
     }
 
@@ -447,6 +452,35 @@ impl Appearance {
             Self::System => "system",
             Self::Light => "light",
             Self::Dark => "dark",
+            Self::Black => "black",
+            Self::White => "white",
+        }
+    }
+
+    /// The flat modes' colours, as a theme file would give them: pages are that one
+    /// colour, with no background under them. Empty for the other modes.
+    pub fn colors(self) -> FileTheme {
+        let rgb = |r, g, b| Some(Color32::from_rgb(r, g, b));
+        match self {
+            Self::Black => FileTheme {
+                background: rgb(0, 0, 0),
+                surface: rgb(14, 14, 16),
+                menu: rgb(24, 24, 27),
+                text: rgb(244, 244, 245),
+                text_dim: rgb(170, 170, 178),
+                text_faint: rgb(120, 120, 128),
+                ..FileTheme::default()
+            },
+            Self::White => FileTheme {
+                background: rgb(255, 255, 255),
+                surface: rgb(244, 244, 247),
+                menu: rgb(255, 255, 255),
+                text: rgb(17, 17, 20),
+                text_dim: rgb(82, 82, 91),
+                text_faint: rgb(113, 113, 122),
+                ..FileTheme::default()
+            },
+            _ => FileTheme::default(),
         }
     }
 
@@ -457,8 +491,8 @@ impl Appearance {
     /// Whether this means light, given the system's mode as eframe reports it.
     pub fn is_light(self, ctx: &egui::Context) -> bool {
         match self {
-            Self::Light => true,
-            Self::Dark => false,
+            Self::Light | Self::White => true,
+            Self::Dark | Self::Black => false,
             Self::System => system_light().unwrap_or_else(|| ctx.system_theme() == Some(egui::Theme::Light)),
         }
     }
@@ -1958,4 +1992,18 @@ mod tests {
         assert_eq!(cjk_order("ko-KR"), Some([WIN_KO, WIN_JA, WIN_ZH_CN, WIN_ZH_TW]));
         assert_eq!(cjk_order("en-US"), None);
     }
+}
+
+#[test]
+fn flat_modes_are_one_colour_and_keep_their_keys() {
+    for a in Appearance::ALL {
+        assert_eq!(Appearance::from_key(a.key()), a);
+    }
+    let black = Appearance::Black.colors().filled();
+    assert_eq!(black.background, Some(Color32::BLACK));
+    assert_eq!(black.mode(), Some(false));
+    let white = Appearance::White.colors().filled();
+    assert_eq!(white.background, Some(Color32::WHITE));
+    assert_eq!(white.mode(), Some(true));
+    assert_eq!(Appearance::Dark.colors(), FileTheme::default());
 }

@@ -1831,9 +1831,10 @@ impl App {
         self.backend.data_dir().join("theme.conf")
     }
 
-    /// The theme file's colours, while "From file" is picked.
+    /// The theme file's colours, while "From file" is picked; else those of a flat mode
+    /// (pure black or white), if that's the mode.
     fn file_theme(&self) -> theme::FileTheme {
-        if self.accent_source == AccentSource::File { theme::file_theme(&self.theme_file()) } else { theme::FileTheme::default() }
+        if self.accent_source == AccentSource::File { theme::file_theme(&self.theme_file()) } else { self.appearance.colors() }
     }
 
     /// The accent before `accent_color` deepens it for light pages.
