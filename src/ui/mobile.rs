@@ -295,6 +295,8 @@ pub(super) fn player(app: &mut App, ui: &mut Ui) {
 pub(super) fn system_back(app: &mut App, ctx: &egui::Context) {
     if egui::Popup::is_any_open(ctx) {
         egui::Popup::close_all(ctx);
+    } else if super::tv_search::close(app, ctx) {
+        // The TV's keyboard first.
     } else if app.tv.close_sheet() {
         // The TV sheet goes first.
     } else if app.notes_dialog.take().is_some() || app.dialog.take().is_some() {

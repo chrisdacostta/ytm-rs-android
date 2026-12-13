@@ -50,6 +50,7 @@ mod headphones;
 mod home_panel;
 mod brand;
 mod intro;
+mod tv_search;
 #[cfg(target_os = "android")]
 mod welcome;
 #[cfg(target_os = "android")]
@@ -2293,6 +2294,7 @@ impl eframe::App for App {
         moments::sheet(self, &ctx);
         // Over everything: the tour of the new flowplay.
         intro::show(self, &ctx);
+        tv_search::show(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("download-progress"), progress));

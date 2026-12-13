@@ -590,6 +590,14 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             *go_to = Some(page);
         }
     };
+    // On a TV: Search first, as TV apps have it; it opens the keyboard on screen.
+    if super::dpad::on(ui.ctx()) {
+        let mut search = None;
+        nav(ui, icon::SEARCH, crate::tr!("tv-search-go"), Page::Home, matches!(p, Page::Search(_)), &mut search);
+        if search.is_some() {
+            super::tv_search::open(app, ui.ctx());
+        }
+    }
     nav(ui, icon::HOUSE, crate::tr!("settings-home"), Page::Home, p == Page::Home, &mut go_to);
     nav(ui, icon::COMPASS, crate::tr!("nav-explore"), Page::Explore, matches!(p, Page::Explore | Page::Mood(_) | Page::Genre(_)), &mut go_to);
     nav(ui, icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists), matches!(p, Page::Library(_)), &mut go_to);
@@ -1163,9 +1171,9 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
         if app.search_focused && ui.input(|i| link::pasted(&i.events).is_some()) {
             app.search_text.clear();
         }
-        // On a TV the box opens the system's search, with its keyboard for the remote,
-        // rather than taking the focus, which would raise the keyboard on the way past.
-        let tv_search = cfg!(target_os = "android") && super::dpad::on(ui.ctx());
+        // On a TV the box opens the TV's own keyboard (`tv_search`), rather than taking the
+        // focus, which would raise the system's keyboard on the way past.
+        let tv_search = super::dpad::on(ui.ctx());
         let hint = if app.show_podcasts { crate::tr!("nav-search-podcasts") } else { crate::tr!("nav-search-music") };
         let edit = ui.put(
             inner,
@@ -1177,9 +1185,13 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
                 .desired_width(inner.width())
                 .interactive(!tv_search),
         );
-        #[cfg(target_os = "android")]
-        if tv_search && named(ui.interact(inner, ui.scope_id().with("tv-search"), Sense::click()), hint).clicked() {
-            super::mobile::open_search(ui.ctx().clone());
+        // The remote's highlight stops on the whole pill (`field`), not the text inside it.
+        if tv_search {
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("search-field"), field.id));
+            let inside = named(ui.interact(inner, ui.scope_id().with("tv-search"), Sense::click()), hint).clicked();
+            if inside || field.clicked() {
+                super::tv_search::open(app, ui.ctx());
+            }
         }
         app.search_rect = Some(rect);
         if std::mem::take(&mut app.search_refocus) {
