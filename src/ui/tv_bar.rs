@@ -3,7 +3,7 @@
 //! The time and the progress line go across the top, as in a streaming app's player.
 //! Below them the song's name, its artists and its album each have a line of their own,
 //! so none crowds the others out, and the controls are together on the right: the
-//! transport, Play the biggest, then Like, Lyrics, Queue and Now playing. With nothing
+//! transport, Play the biggest, then Like, React here, Lyrics, Queue and Now playing. With nothing
 //! playing the bar isn't there at all (see `App::bar_height`).
 
 use egui::{Color32, Rect, Sense, Ui, Vec2, pos2, vec2};
@@ -39,15 +39,18 @@ pub(super) fn bar(app: &mut App, ui: &mut Ui) {
     if total > 0.0 {
         let done = Rect::from_min_size(line.min, vec2(line.width() * (pos / total).clamp(0.0, 1.0), line.height()));
         ui.painter().rect_filled(done, 2.0, accent);
+        super::moments::paint_marks(app, ui, line, total);
         ui.painter().circle_filled(pos2(done.right(), py), 6.0, accent);
     }
 
     // Below it: the song on the left, the controls together on the right.
     let cy = full.top() + 40.0 + (full.height() - 40.0) / 2.0;
     let step = 54.0;
-    // Right to left: Now playing, Queue, Lyrics, Like, then the transport.
+    // Right to left: Now playing, Queue, Lyrics, React here (with a Friends profile), Like,
+    // then the transport.
     let right_x = full.right() - pad - 20.0;
-    let like_x = right_x - 3.0 * step;
+    let react = app.social.state().me.is_some();
+    let like_x = right_x - if react { 4.0 } else { 3.0 } * step;
     let gap = 58.0;
     let play_x = like_x - 36.0 - 2.0 * gap - 30.0;
     let center = pos2(play_x, cy);
@@ -138,6 +141,12 @@ pub(super) fn bar(app: &mut App, ui: &mut Ui) {
     let lyrics_on = app.np_open && app.np_tab == NpTab::Lyrics && !app.no_lyrics();
     if button(ui, rx, icon::MIC_VOCAL, 22.0, crate::tr!("settings-lyrics"), lyrics_on) {
         app.toggle_lyrics();
+    }
+    if react {
+        rx -= step;
+        if button(ui, rx, icon::SPARKLES, 22.0, crate::tr!("mark-react-here"), false) {
+            super::moments::open_sheet(app, pos);
+        }
     }
     let liked = app.heard_liked();
     let lr = Rect::from_center_size(pos2(like_x, cy), Vec2::splat(38.0));

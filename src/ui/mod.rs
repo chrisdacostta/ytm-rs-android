@@ -57,6 +57,7 @@ mod welcome;
 mod update_sheet;
 mod dpad;
 mod tv;
+mod moments;
 mod tv_bar;
 mod titlebar;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
@@ -2014,6 +2015,7 @@ impl eframe::App for App {
         }
         self.skip_segments(ctx, now);
         self.keep_looping(ctx);
+        moments::keep(self);
         hotkeys::poll(self, ctx, frame);
         // System media controls and taskbar buttons follow the player however it changed.
         let playing = self.playing() || self.buffering;
@@ -2274,6 +2276,7 @@ impl eframe::App for App {
         #[cfg(target_os = "android")]
         tv::sheet(self, &ctx);
         social::send_sheet(self, &ctx);
+        moments::sheet(self, &ctx);
         // How far each album or playlist being downloaded has got, for its cover's veil.
         let progress: Arc<Vec<(String, f32)>> = Arc::new(self.download_runs.iter().filter(|r| !r.title.is_empty()).map(|r| (r.key.clone(), r.done as f32 / r.total.max(1) as f32)).collect());
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("download-progress"), progress));
@@ -2605,6 +2608,7 @@ impl eframe::App for App {
         shell::suggestions(self, &ctx);
         recognize::inline(self, &ctx);
         shell::toast(self, &ctx, now);
+        moments::bubble(self, &ctx);
         dpad::ring(&ctx);
 
         // Full screen may have come or gone this frame, and the buttons go with it.

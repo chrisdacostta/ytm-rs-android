@@ -20,7 +20,7 @@ mod icons {
 }
 
 /// A kind of reaction's colour.
-fn color(kind: &str) -> Color32 {
+pub(super) fn color(kind: &str) -> Color32 {
     match kind {
         "heart" => Color32::from_rgb(0xFF, 0x30, 0x48),
         "fire" => Color32::from_rgb(0xFF, 0x7A, 0x1A),
@@ -31,7 +31,7 @@ fn color(kind: &str) -> Color32 {
 }
 
 /// A kind of reaction's name, as the picker shows it.
-fn name(kind: &str) -> &'static str {
+pub(super) fn name(kind: &str) -> &'static str {
     match kind {
         "heart" => crate::tr!("social-react-heart"),
         "fire" => crate::tr!("social-react-fire"),
@@ -42,7 +42,7 @@ fn name(kind: &str) -> &'static str {
 }
 
 /// A kind of reaction's picture.
-fn glyph(ui: &Ui, kind: &str, center: egui::Pos2, size: f32, color: Color32) {
+pub(super) fn glyph(ui: &Ui, kind: &str, center: egui::Pos2, size: f32, color: Color32) {
     match kind {
         "heart" => super::vector::heart(ui, center, size, true, color),
         "fire" => super::vector::lucide(ui, icons::FLAME, center, size, color),

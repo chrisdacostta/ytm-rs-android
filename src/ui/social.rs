@@ -53,6 +53,8 @@ pub(super) struct View {
     pub report: Option<Reporting>,
     /// Block was pressed once for this person, at this time: a second press blocks.
     pub block_armed: Option<(String, f64)>,
+    /// A reaction being written at a second of the playing song.
+    pub mark: Option<super::moments::Draft>,
 }
 
 /// Someone, or one of their posts or comments, about to be reported.
@@ -474,6 +476,7 @@ fn devices(app: &mut App, ui: &mut Ui, me: &crate::social::Me, accent: Color32) 
 }
 
 fn feed(app: &mut App, ui: &mut Ui, accent: Color32) {
+    super::moments::card(app, ui, accent);
     let posts = app.social.state().feed.clone();
     if posts.is_empty() {
         empty(ui, crate::tr!("social-feed-empty"));
@@ -711,8 +714,18 @@ pub(super) fn open(app: &mut App, item: &Item) {
     }
 }
 
-/// A round profile picture, or the initial on a disc.
+/// A round profile picture, or the initial on a disc, with the moment they're in if they
+/// said and there's room for it.
 pub(super) fn avatar(ui: &Ui, p: &Person, rect: Rect) {
+    picture(ui, p, rect);
+    if let Some(m) = &p.moment
+        && rect.width() >= 28.0
+    {
+        super::moments::badge(ui, m, rect);
+    }
+}
+
+fn picture(ui: &Ui, p: &Person, rect: Rect) {
     let r = rect.width() / 2.0;
     if let Some(data) = &p.avatar {
         let uri = format!("bytes://avatar-{}-{}.jpg", p.id, p.avatar_version);
@@ -756,7 +769,7 @@ fn empty(ui: &mut Ui, text: &str) {
     ui.add_space(16.0);
 }
 
-fn field(ui: &mut Ui, hint: &str, text: &mut String, prefix: &str) {
+pub(super) fn field(ui: &mut Ui, hint: &str, text: &mut String, prefix: &str) {
     let frame = egui::Frame::new().fill(theme::glass(0.08)).corner_radius(12.0).inner_margin(egui::Margin::symmetric(14, 12));
     frame.show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -777,7 +790,7 @@ fn soft_button(ui: &mut Ui, label: &str) -> bool {
     response.clicked()
 }
 
-fn big_button(ui: &mut Ui, label: &str, accent: Color32, enabled: bool) -> bool {
+pub(super) fn big_button(ui: &mut Ui, label: &str, accent: Color32, enabled: bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::click());
     let fill = if enabled { accent } else { theme::glass(0.10) };
     let ink = if enabled { theme::on_fill(accent) } else { theme::text_dim() };
