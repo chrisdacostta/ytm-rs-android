@@ -118,7 +118,6 @@ social-feed-empty = Nothing here yet. Follow friends and what they play shows up
 social-find-people = Find friends
 social-shared-verb = shared
 social-listened-verb = is playing
-social-heart = Heart
 social-inbox-empty = When a friend sends you a song or playlist, it shows up here.
 social-sent-you = sent you
 social-photo = Change photo
@@ -260,3 +259,42 @@ social-private = They keep what they play private.
 social-their-week = Their week
 social-week-line = { $time } · { $plays } plays
 social-their-posts = Latest
+
+## Friends: reactions, comments, blocking and reporting
+social-react = React
+social-react-heart = Love it
+social-react-fire = On fire
+social-react-repeat = On repeat
+social-react-chills = Chills
+social-react-dance = Makes me dance
+social-comment = Comment
+social-comments = Comments
+social-comments-count = { $count ->
+    [one] 1 comment
+   *[other] { $count } comments
+}
+social-no-comments = No comments yet. Say what you think of it.
+social-comment-hint = Write a comment…
+social-send-comment = Send comment
+social-comment-hidden = Hidden from others
+social-reply = Reply
+social-replying-to = Replying to { $name }
+social-hide = Hide
+social-unhide = Show
+social-delete-comment = Delete
+social-report = Report
+social-report-person = Report { $name }
+social-report-comment = Report { $name }'s comment
+social-report-why = Why? It goes to the people who look after Friends. They won't know it was you.
+social-report-spam = Spam
+social-report-abuse = Harassment or bullying
+social-report-hate = Hate
+social-report-other = Something else
+social-report-done = Thanks. The report was sent.
+social-block = Block
+social-block-sure = Press again to block
+social-unblock = Unblock
+social-blocked = Blocked
+social-blocked-done = Blocked. You won't see each other in Friends.
+social-unblocked-done = Unblocked
+social-you-blocked = You blocked { $name }. Neither of you sees the other's posts, and neither can follow the other.

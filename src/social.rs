@@ -73,6 +73,9 @@ pub struct Profile {
     pub followers: i64,
     pub following_count: i64,
     pub follows_you: bool,
+    /// I blocked them.
+    #[serde(default)]
+    pub blocked: bool,
     /// They show what they play (else `week` and `posts` are empty).
     pub shows: bool,
     #[serde(default)]
@@ -83,10 +86,20 @@ pub struct Profile {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct ProfilePost {
+    pub id: i64,
     pub kind: String,
     #[serde(flatten)]
     pub item: Item,
     pub at: i64,
+    #[serde(flatten)]
+    pub reacts: Reacts,
+}
+
+impl ProfilePost {
+    /// As a post in the feed, by `author`.
+    pub fn post(&self, author: &Person) -> Post {
+        Post { id: self.id, kind: self.kind.clone(), item: self.item.clone(), at: self.at, author: author.clone(), reacts: self.reacts.clone() }
+    }
 }
 
 /// A profile's listening over a period, from all its devices (the server's sum).
@@ -202,7 +215,49 @@ pub struct Item {
     pub note: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+/// The kinds of reaction, as the server names them, in the order the picker shows them.
+pub const REACTIONS: [&str; 5] = ["heart", "fire", "repeat", "chills", "dance"];
+
+/// How people reacted to a post, and the comments under it.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Reacts {
+    /// How many of each kind.
+    #[serde(default)]
+    pub reactions: std::collections::HashMap<String, i64>,
+    /// The one I gave.
+    #[serde(default)]
+    pub mine: Option<String>,
+    #[serde(default)]
+    pub comments: i64,
+}
+
+impl Reacts {
+    pub fn total(&self) -> i64 {
+        self.reactions.values().sum()
+    }
+
+    /// The kinds given, the most given first.
+    pub fn top(&self) -> Vec<&'static str> {
+        let mut kinds: Vec<_> = REACTIONS.iter().copied().filter(|k| self.reactions.get(*k).is_some_and(|n| *n > 0)).collect();
+        kinds.sort_by_key(|k| std::cmp::Reverse(self.reactions[*k]));
+        kinds
+    }
+
+    /// Mine changed to `kind` (none: taken back), before the server says so.
+    fn set(&mut self, kind: Option<&str>) {
+        if let Some(old) = self.mine.take()
+            && let Some(n) = self.reactions.get_mut(&old)
+        {
+            *n = (*n - 1).max(0);
+        }
+        if let Some(k) = kind {
+            *self.reactions.entry(k.to_owned()).or_default() += 1;
+            self.mine = Some(k.to_owned());
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Post {
     pub id: i64,
     pub kind: String,
@@ -210,8 +265,36 @@ pub struct Post {
     pub item: Item,
     pub at: i64,
     pub author: Person,
-    pub hearts: i64,
-    pub hearted: bool,
+    #[serde(flatten)]
+    pub reacts: Reacts,
+}
+
+/// A comment on a post, or a reply to one (`reply_to`).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Comment {
+    pub id: i64,
+    #[serde(default)]
+    pub reply_to: Option<i64>,
+    pub body: String,
+    /// Hidden by the post's author: only they and whoever wrote it see it.
+    #[serde(default)]
+    pub hidden: bool,
+    pub at: i64,
+    pub author: Person,
+    /// Written here.
+    #[serde(default)]
+    pub mine: bool,
+    /// On my post: I can hide it.
+    #[serde(default)]
+    pub can_hide: bool,
+}
+
+/// A post opened with its comments.
+#[derive(Clone, Debug, Default)]
+pub struct Thread {
+    pub post: Post,
+    pub comments: Vec<Comment>,
+    pub loaded: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -242,6 +325,10 @@ pub struct State {
     pub board: std::collections::HashMap<i64, Vec<Standing>>,
     /// The profile page open, once it answered.
     pub profile: Option<Profile>,
+    /// The post open with its comments.
+    pub thread: Option<Thread>,
+    /// People I blocked.
+    pub blocked: Vec<Person>,
     /// Periods asked for since the numbers were last cleared.
     asked: std::collections::HashSet<i64>,
     /// The day the server now has this device's listening up to, for `Stats::sent`.
@@ -365,6 +452,7 @@ impl Social {
                     this.load_following();
                     this.load_devices();
                     this.load_people();
+                    this.load_blocked();
                 });
             }
         });
@@ -645,12 +733,112 @@ impl Social {
         });
     }
 
-    pub fn heart(&self, post: i64, on: bool) {
-        if let Some(p) = self.state().feed.iter_mut().find(|p| p.id == post) {
-            p.hearted = on;
-            p.hearts += if on { 1 } else { -1 };
+    /// React to a post with `kind`, or take my reaction back with none.
+    pub fn react(&self, post: i64, kind: Option<&str>) {
+        each_post(&mut self.state(), post, |r| r.set(kind));
+        self.call("social_react", json!({ "p_post": post, "p_kind": kind }), move |s, v| {
+            if let Ok(r) = serde_json::from_value::<Reacts>(v) {
+                each_post(s, post, |mine| *mine = r.clone());
+            }
+        });
+    }
+
+    /// Open a post with its comments.
+    pub fn open_thread(&self, post: Post) {
+        let id = post.id;
+        self.state().thread = Some(Thread { post, comments: Vec::new(), loaded: false });
+        self.load_comments(id);
+    }
+
+    pub fn close_thread(&self) {
+        self.state().thread = None;
+    }
+
+    pub fn load_comments(&self, post: i64) {
+        self.call("social_comments", json!({ "p_post": post }), move |s, v| {
+            if let Some(t) = s.thread.as_mut().filter(|t| t.post.id == post) {
+                t.comments = serde_json::from_value(v).unwrap_or_default();
+                t.loaded = true;
+                let shown = t.comments.iter().filter(|c| !c.hidden).count() as i64;
+                each_post(s, post, |r| r.comments = shown);
+            }
+        });
+    }
+
+    /// Comment on a post, or reply to one of its comments.
+    pub fn comment(&self, post: i64, reply_to: Option<i64>, body: &str) {
+        let this = self.clone();
+        self.call("social_comment", json!({ "p_post": post, "p_reply_to": reply_to, "p_body": body.trim() }), move |_, _| {
+            later(move || this.load_comments(post));
+        });
+    }
+
+    pub fn delete_comment(&self, post: i64, comment: i64) {
+        if let Some(t) = self.state().thread.as_mut() {
+            t.comments.retain(|c| c.id != comment && c.reply_to != Some(comment));
         }
-        self.call("social_heart", json!({ "p_post": post, "p_on": on }), |_, _| {});
+        let this = self.clone();
+        self.call("social_comment_delete", json!({ "p_comment": comment }), move |_, _| later(move || this.load_comments(post)));
+    }
+
+    /// Hide a comment on my post from everyone else, or show it again.
+    pub fn hide_comment(&self, comment: i64, hidden: bool) {
+        if let Some(c) = self.state().thread.as_mut().and_then(|t| t.comments.iter_mut().find(|c| c.id == comment)) {
+            c.hidden = hidden;
+        }
+        self.call("social_comment_hide", json!({ "p_comment": comment, "p_hidden": hidden }), |_, _| {});
+    }
+
+    /// Block someone, or unblock them. Blocking ends the follows both ways.
+    pub fn block(&self, person: &Person, on: bool) {
+        {
+            let mut guard = self.state();
+            let s = &mut *guard;
+            if let Some(p) = s.profile.as_mut().filter(|p| p.person.id == person.id) {
+                p.blocked = on;
+                if on {
+                    p.person.following = false;
+                    p.follows_you = false;
+                }
+            }
+            if on {
+                s.feed.retain(|p| p.author.id != person.id);
+                s.following.retain(|p| p.id != person.id);
+                s.followers.retain(|p| p.id != person.id);
+                s.suggestions.retain(|p| p.id != person.id);
+                s.search.retain(|p| p.id != person.id);
+                if let Some(t) = s.thread.as_mut() {
+                    t.comments.retain(|c| c.author.id != person.id);
+                }
+            } else {
+                s.blocked.retain(|p| p.id != person.id);
+            }
+        }
+        let this = self.clone();
+        let id = person.id.clone();
+        self.call("social_block", json!({ "p_account": person.id, "p_on": on }), move |s, _| {
+            s.done = Some(if on { crate::tr!("social-blocked-done") } else { crate::tr!("social-unblocked-done") }.to_owned());
+            s.board.clear();
+            s.asked.clear();
+            let reopen = s.profile.as_ref().is_some_and(|p| p.person.id == id);
+            later(move || {
+                this.refresh();
+                if reopen {
+                    this.call("social_profile", json!({ "p_account": id }), |s, v| s.profile = serde_json::from_value(v).ok());
+                }
+            });
+        });
+    }
+
+    pub fn load_blocked(&self) {
+        self.call("social_blocked", json!({}), |s, v| s.blocked = serde_json::from_value(v).unwrap_or_default());
+    }
+
+    /// Report someone, or one of their posts or comments, to whoever looks after the service.
+    pub fn report(&self, account: &str, post: Option<i64>, comment: Option<i64>, reason: &str) {
+        self.call("social_report", json!({ "p_account": account, "p_post": post, "p_comment": comment, "p_reason": reason, "p_note": null }), |s, _| {
+            s.done = Some(crate::tr!("social-report-done").to_owned());
+        });
     }
 
     pub fn update(&self, name: Option<&str>, show_listening: Option<bool>, searchable: Option<bool>) {
@@ -744,6 +932,19 @@ fn device_name() -> String {
 }
 
 /// The server's refusals, as the person would say them.
+/// `f` on a post's reactions wherever it shows: the feed, the profile open, the thread.
+fn each_post(s: &mut State, id: i64, mut f: impl FnMut(&mut Reacts)) {
+    for p in s.feed.iter_mut().filter(|p| p.id == id) {
+        f(&mut p.reacts);
+    }
+    for p in s.profile.iter_mut().flat_map(|p| p.posts.iter_mut().flatten()).filter(|p| p.id == id) {
+        f(&mut p.reacts);
+    }
+    if let Some(t) = s.thread.as_mut().filter(|t| t.post.id == id) {
+        f(&mut t.post.reacts);
+    }
+}
+
 fn friendly(e: &str) -> String {
     if e.contains("accounts_handle_key") || e.contains("duplicate key") {
         crate::tr!("social-handle-taken").to_owned()
