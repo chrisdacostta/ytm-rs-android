@@ -122,7 +122,11 @@ social-heart = Heart
 social-inbox-empty = When a friend sends you a song or playlist, it shows up here.
 social-sent-you = sent you
 social-photo = Change photo
-social-counts = { $followers } followers · { $following } following
+social-counts =
+    { $followers ->
+        [one] 1 follower
+       *[other] { $followers } followers
+    } · { $following } following
 social-show-listening = Show what I play
 social-show-listening-desc = Songs you play post to your followers' feed.
 social-searchable = Others can find me
@@ -240,3 +244,19 @@ social-google-on = Google account connected
 social-google-on-desc = Sign in with Google on another device to bring this profile there.
 social-google-off = Disconnect
 social-google-added = Google account connected
+stats-all-devices = From all your devices with your Friends profile.
+stats-friends = Friends ranking
+stats-friends-invite = Make a Friends profile to see how much your friends listen, and to have the same numbers on every device.
+stats-friends-empty = Follow friends to see them here.
+social-side-ranking = This week's ranking
+social-see-ranking = See the full ranking
+social-suggestions = People you may know
+social-followers = Followers
+social-you = you
+social-no-plays = Nothing played yet
+social-back = Back
+social-follows-you = follows you
+social-private = They keep what they play private.
+social-their-week = Their week
+social-week-line = { $time } · { $plays } plays
+social-their-posts = Latest

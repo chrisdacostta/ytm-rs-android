@@ -52,6 +52,103 @@ pub struct Me {
     pub google: bool,
 }
 
+/// One line of the friends' ranking.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Standing {
+    #[serde(flatten)]
+    pub person: Person,
+    pub secs: f64,
+    /// This is the profile on this device.
+    pub me: bool,
+    /// Their most played song in the period.
+    #[serde(default)]
+    pub top: Option<String>,
+}
+
+/// Someone's profile page.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Profile {
+    #[serde(flatten)]
+    pub person: Person,
+    pub followers: i64,
+    pub following_count: i64,
+    pub follows_you: bool,
+    /// They show what they play (else `week` and `posts` are empty).
+    pub shows: bool,
+    #[serde(default)]
+    pub week: Option<Totals>,
+    #[serde(default)]
+    pub posts: Option<Vec<ProfilePost>>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct ProfilePost {
+    pub kind: String,
+    #[serde(flatten)]
+    pub item: Item,
+    pub at: i64,
+}
+
+/// A profile's listening over a period, from all its devices (the server's sum).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Totals {
+    pub secs: f64,
+    pub plays: i64,
+    pub songs: i64,
+    pub artists: i64,
+    pub days_listened: i64,
+    #[serde(default)]
+    pub daily: Vec<f64>,
+    #[serde(default)]
+    pub top_songs: Vec<TopSong>,
+    #[serde(default)]
+    pub top_artists: Vec<TopArtist>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct TopSong {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub artist: String,
+    #[serde(default)]
+    pub artist_id: Option<String>,
+    #[serde(default)]
+    pub thumb: Option<String>,
+    pub secs: f64,
+    pub plays: i64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct TopArtist {
+    pub name: String,
+    pub secs: f64,
+    pub plays: i64,
+    #[serde(default)]
+    pub thumb: Option<String>,
+}
+
+impl Totals {
+    /// As the Stats page draws its own numbers.
+    pub fn summary(&self) -> crate::stats::Summary {
+        crate::stats::Summary {
+            secs: self.secs,
+            plays: self.plays.max(0) as u32,
+            songs: self.songs.max(0) as usize,
+            artists: self.artists.max(0) as usize,
+            days_listened: self.days_listened.max(0) as usize,
+            top_songs: self.top_songs.iter().map(|s| crate::stats::Ranked {
+                id: s.id.clone(),
+                meta: crate::stats::Meta { title: s.title.clone(), artist: s.artist.clone(), artist_id: s.artist_id.clone(), thumb: s.thumb.clone() },
+                secs: s.secs,
+                plays: s.plays.max(0) as u32,
+            }).collect(),
+            top_artists: self.top_artists.iter().map(|a| (a.name.clone(), a.secs, a.plays.max(0) as u32, a.thumb.clone())).collect(),
+            daily: self.daily.clone(),
+        }
+    }
+}
+
 /// A device the profile is on.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Device {
@@ -137,6 +234,19 @@ pub struct State {
     pub following: Vec<Person>,
     pub search: Vec<Person>,
     pub devices: Vec<Device>,
+    pub followers: Vec<Person>,
+    pub suggestions: Vec<Person>,
+    /// My numbers from all my devices, by the period's days (7, 30, 0 for all).
+    pub totals: std::collections::HashMap<i64, Totals>,
+    /// The friends' ranking, by the period's days.
+    pub board: std::collections::HashMap<i64, Vec<Standing>>,
+    /// The profile page open, once it answered.
+    pub profile: Option<Profile>,
+    /// Periods asked for since the numbers were last cleared.
+    asked: std::collections::HashSet<i64>,
+    /// The day the server now has this device's listening up to, for `Stats::sent`.
+    pub sent: Option<u32>,
+    sending: bool,
     pub joining: Option<Joining>,
     /// A page to open in the browser (Google's sign-in), taken by the UI.
     pub open_url: Option<String>,
@@ -254,8 +364,78 @@ impl Social {
                     this.load_inbox();
                     this.load_following();
                     this.load_devices();
+                    this.load_people();
                 });
             }
+        });
+    }
+
+    /// Who follows me, and people I might know.
+    pub fn load_people(&self) {
+        self.call("social_followers", json!({}), |s, v| s.followers = serde_json::from_value(v).unwrap_or_default());
+        self.call("social_suggestions", json!({}), |s, v| s.suggestions = serde_json::from_value(v).unwrap_or_default());
+    }
+
+    /// My numbers and the friends' ranking for the period, asking the server the first time.
+    pub fn ranking(&self, days: i64) -> (Option<Totals>, Option<Vec<Standing>>) {
+        let ask = {
+            let mut s = self.state();
+            s.asked.insert(days)
+        };
+        if ask {
+            self.load_ranking(days);
+        }
+        let s = self.state();
+        (s.totals.get(&days).cloned(), s.board.get(&days).cloned())
+    }
+
+    /// My numbers and the friends' ranking over the last `days` days (0: all).
+    pub fn load_ranking(&self, days: i64) {
+        self.call("social_stats", json!({ "p_days": days }), move |s, v| {
+            if let Ok(t) = serde_json::from_value(v) {
+                s.totals.insert(days, t);
+            }
+        });
+        self.call("social_leaderboard", json!({ "p_days": days }), move |s, v| {
+            s.board.insert(days, serde_json::from_value(v).unwrap_or_default());
+        });
+    }
+
+    pub fn open_profile(&self, id: &str) {
+        self.state().profile = None;
+        self.call("social_profile", json!({ "p_account": id }), |s, v| s.profile = serde_json::from_value(v).ok());
+    }
+
+    /// Send this device's listening totals (rows from `Stats::unsent`), 500 at a time.
+    pub fn send_listening(&self, rows: Vec<Value>, through: u32) {
+        {
+            let mut s = self.state();
+            if s.sending || s.me.is_none() {
+                return;
+            }
+            s.sending = true;
+        }
+        let this = self.clone();
+        runtime().spawn(async move {
+            let mut ok = true;
+            for chunk in rows.chunks(500) {
+                if let Err(e) = rpc("social_listens_put", json!({ "p_secret": this.secret.as_str(), "p_rows": chunk })).await {
+                    log::info!("social listens: {e:#}");
+                    ok = false;
+                    break;
+                }
+            }
+            let mut s = this.state();
+            s.sending = false;
+            if ok {
+                s.sent = Some(through);
+                // What's shown now is out of date.
+                s.totals.clear();
+                s.board.clear();
+                s.asked.clear();
+            }
+            drop(s);
+            (this.wake)();
         });
     }
 
@@ -443,15 +623,21 @@ impl Social {
         {
             let mut guard = self.state();
             let s = &mut *guard;
-            for p in s.search.iter_mut().chain(s.following.iter_mut()).filter(|p| p.id == person.id) {
+            for p in s.search.iter_mut().chain(s.following.iter_mut()).chain(s.followers.iter_mut()).chain(s.suggestions.iter_mut()).filter(|p| p.id == person.id) {
                 p.following = on;
+            }
+            if let Some(p) = s.profile.as_mut().filter(|p| p.person.id == person.id) {
+                p.person.following = on;
+                p.followers += if on { 1 } else { -1 };
             }
             if let Some(me) = &mut s.me {
                 me.following += if on { 1 } else { -1 };
             }
         }
         let this = self.clone();
-        self.call("social_follow", json!({ "p_account": person.id, "p_on": on }), move |_, _| {
+        self.call("social_follow", json!({ "p_account": person.id, "p_on": on }), move |s, _| {
+            s.board.clear();
+            s.asked.clear();
             later(move || {
                 this.load_following();
                 this.load_feed();

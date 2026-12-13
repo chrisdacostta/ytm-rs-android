@@ -42,15 +42,38 @@ fn card(ui: &mut Ui, h: f32) -> Rect {
     rect
 }
 
+/// The period as the server counts it: the last 7 or 30 days, or 0 for all.
+pub(super) fn period_days(p: Period) -> i64 {
+    match p {
+        Period::Week => 7,
+        Period::Month => 30,
+        Period::All => 0,
+    }
+}
+
 pub(super) fn page(app: &mut App, ui: &mut Ui) {
+    super::social::centered(ui, 720.0, |ui| page_column(app, ui));
+}
+
+fn page_column(app: &mut App, ui: &mut Ui) {
     let accent = app.accent_color();
     let w = ui.available_width();
+    // With a Friends profile the numbers are the server's sum over every device, and
+    // friends are ranked beside them; otherwise this device's own.
+    let signed_in = app.social.state().me.is_some();
+    let now = ui.input(|i| i.time);
+    if signed_in && app.stats_sent_at.is_none_or(|t| now - t > 60.0) {
+        app.send_listening(now);
+    }
+    let days = period_days(app.stats_period);
+    let (totals, board) = if signed_in { app.social.ranking(days) } else { (None, None) };
 
     // Title, and that it's a test.
     let (head, _) = ui.allocate_exact_size(vec2(w, 40.0), Sense::hover());
     let title = ui.painter().text(head.left_center(), Align2::LEFT_CENTER, crate::tr!("stats-title"), theme::bold(24.0), theme::text());
     beta_tag(ui, pos2(title.right() + 10.0, head.center().y), accent);
-    widgets::note(ui, crate::tr!("stats-beta-note"), theme::regular(13.0), theme::text_dim());
+    let note = if signed_in { crate::tr!("stats-all-devices") } else { crate::tr!("stats-beta-note") };
+    widgets::note(ui, note, theme::regular(13.0), theme::text_dim());
     ui.add_space(14.0);
 
     // The period.
@@ -73,11 +96,12 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
     });
     ui.add_space(16.0);
 
-    let sum = app.stats.summary(app.stats_period);
+    let sum = totals.as_ref().map_or_else(|| app.stats.summary(app.stats_period), crate::social::Totals::summary);
     if sum.secs < 1.0 {
         let rect = card(ui, 120.0);
         super::vector::lucide(ui, icons::CHART, pos2(rect.center().x, rect.top() + 36.0), 26.0, theme::text_dim());
         widgets::text_at(ui, pos2(rect.left() + 20.0, rect.top() + 62.0), crate::tr!("stats-empty"), theme::regular(13.5), theme::text_dim(), rect.width() - 40.0);
+        friends(app, ui, signed_in, board.as_deref(), accent);
         ui.add_space(24.0);
         community_card(app, ui);
         return;
@@ -93,12 +117,28 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
     for (i, (name, secs, _, thumb)) in sum.top_artists.iter().enumerate() {
         ranked_row(ui, i, thumb.as_deref(), true, name, &duration_label(*secs), None);
     }
+    let mut play = None;
 
     heading(ui, crate::tr!("stats-top-songs"));
     for (i, song) in sum.top_songs.iter().enumerate() {
         let plays = crate::tr!("stats-plays-count", count = song.plays as i64);
-        ranked_row(ui, i, song.meta.thumb.as_deref(), false, &song.meta.title, &song.meta.artist, Some(&plays));
+        if ranked_row(ui, i, song.meta.thumb.as_deref(), false, &song.meta.title, &song.meta.artist, Some(&plays)) {
+            play = Some(i);
+        }
     }
+    // A tap on a top song plays the list from there.
+    if let Some(start) = play {
+        let tracks = sum.top_songs.iter().map(|s| crate::model::Track {
+            id: s.id.clone(),
+            title: s.meta.title.clone(),
+            artists: vec![crate::model::Link { name: s.meta.artist.clone(), id: s.meta.artist_id.clone() }],
+            thumbs: s.meta.thumb.iter().map(|u| crate::model::Thumb { url: u.clone(), width: 120, height: 120 }).collect(),
+            ..Default::default()
+        }).collect();
+        app.actions.push(super::Action::Play(tracks, start));
+    }
+
+    friends(app, ui, signed_in, board.as_deref(), accent);
 
     ui.add_space(20.0);
     ui.horizontal(|ui| {
@@ -106,13 +146,46 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
             share(app, ui.ctx(), &sum);
         }
         ui.add_space(6.0);
-        if widgets::pill(ui, crate::tr!("stats-clear"), None, false).clicked() {
+        // With a profile the numbers live on the server too; deleting the profile clears them.
+        if !signed_in && widgets::pill(ui, crate::tr!("stats-clear"), None, false).clicked() {
             app.stats.clear();
             app.toast(crate::tr!("stats-cleared"));
         }
     });
     ui.add_space(24.0);
     community_card(app, ui);
+}
+
+/// Me and the people I follow, by time listened in the period. Without a profile, an
+/// invitation to make one.
+fn friends(app: &mut App, ui: &mut Ui, signed_in: bool, board: Option<&[crate::social::Standing]>, accent: Color32) {
+    heading(ui, crate::tr!("stats-friends"));
+    if !signed_in {
+        let rect = card(ui, 92.0);
+        widgets::text_at(ui, pos2(rect.left() + 18.0, rect.top() + 16.0), crate::tr!("stats-friends-invite"), theme::regular(13.5), theme::text_dim(), rect.width() - 36.0);
+        let label = crate::tr!("social-create");
+        let font = theme::semibold(13.5);
+        let bw = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), Color32::PLACEHOLDER).size().x + 30.0;
+        let button = Rect::from_min_size(pos2(rect.left() + 18.0, rect.bottom() - 46.0), vec2(bw, 34.0));
+        ui.painter().rect_filled(button, 17.0, accent);
+        ui.painter().text(button.center(), Align2::CENTER_CENTER, label, font, theme::on_fill(accent));
+        if widgets::named(ui.interact(button, ui.scope_id().with("stats-make-profile"), Sense::click()), label).clicked() {
+            app.actions.push(super::Action::Go(super::Page::Social));
+        }
+        return;
+    }
+    let Some(board) = board else {
+        widgets::note(ui, crate::tr!("social-loading"), theme::regular(13.5), theme::text_dim());
+        return;
+    };
+    if board.len() <= 1 {
+        widgets::note(ui, crate::tr!("stats-friends-empty"), theme::regular(13.5), theme::text_dim());
+    }
+    for (i, row) in board.iter().enumerate() {
+        if super::social::standing_row(ui, i, row, accent) && !row.me {
+            super::social::open_person(app, &row.person.id);
+        }
+    }
 }
 
 /// The time listened, big, over a wash of the accent.
@@ -171,8 +244,12 @@ fn heading(ui: &mut Ui, title: &str) {
     ui.add_space(6.0);
 }
 
-fn ranked_row(ui: &mut Ui, index: usize, thumb: Option<&str>, round: bool, title: &str, sub: &str, right: Option<&str>) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 58.0), Sense::hover());
+/// True when tapped.
+fn ranked_row(ui: &mut Ui, index: usize, thumb: Option<&str>, round: bool, title: &str, sub: &str, right: Option<&str>) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 58.0), if round { Sense::hover() } else { Sense::click() });
+    if response.hovered() && !round {
+        ui.painter().rect_filled(rect, 10.0, theme::glass(0.05));
+    }
     let rank = pos2(rect.left() + 12.0, rect.center().y);
     ui.painter().text(rank, Align2::CENTER_CENTER, (index + 1).to_string(), theme::bold(15.0), theme::text_dim());
     let art = Rect::from_center_size(pos2(rect.left() + 52.0, rect.center().y), vec2(46.0, 46.0));
@@ -192,6 +269,7 @@ fn ranked_row(ui: &mut Ui, index: usize, thumb: Option<&str>, round: bool, title
     if let Some(r) = right {
         ui.painter().text(pos2(rect.right(), rect.center().y), Align2::RIGHT_CENTER, r, theme::regular(12.5), theme::text_dim());
     }
+    widgets::named(response, title).clicked()
 }
 
 /// The summary as text, for the system's share sheet (Android) or the clipboard.
@@ -258,6 +336,7 @@ mod tests {
             secs: 3700.0,
             top_artists: vec![("X".into(), 3000.0, 4, None)],
             top_songs: vec![crate::stats::Ranked {
+                id: "x".into(),
                 meta: crate::stats::Meta { title: "Song".into(), artist: "X".into(), ..Default::default() },
                 secs: 3000.0,
                 plays: 4,

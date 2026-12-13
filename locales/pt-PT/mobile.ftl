@@ -122,7 +122,11 @@ social-heart = Curtir
 social-inbox-empty = Quando um amigo enviar uma música ou playlist, ela aparece aqui.
 social-sent-you = enviou-lhe
 social-photo = Trocar fotografia
-social-counts = { $followers } seguidores · { $following } seguindo
+social-counts =
+    { $followers ->
+        [one] 1 seguidor
+       *[other] { $followers } seguidores
+    } · { $following } seguindo
 social-show-listening = Mostrar o que eu ouço
 social-show-listening-desc = As músicas que você ouve aparecem no feed de quem te segue.
 social-searchable = Outras pessoas podem me encontrar
@@ -240,3 +244,19 @@ social-google-on = Conta Google ligada
 social-google-on-desc = Entre com o Google noutro aparelho para levar este perfil para lá.
 social-google-off = Desligar
 social-google-added = Conta Google ligada
+stats-all-devices = De todos os seus aparelhos com o seu perfil de Amigos.
+stats-friends = Ranking dos amigos
+stats-friends-invite = Crie um perfil em Amigos para ver quanto os seus amigos ouvem e ter os mesmos números em todos os aparelhos.
+stats-friends-empty = Siga amigos para os ver aqui.
+social-side-ranking = Ranking da semana
+social-see-ranking = Ver o ranking completo
+social-suggestions = Pessoas que talvez conheça
+social-followers = Seguidores
+social-you = você
+social-no-plays = Nada tocado ainda
+social-back = Voltar
+social-follows-you = segue-o
+social-private = Esta pessoa não mostra o que ouve.
+social-their-week = A semana
+social-week-line = { $time } · { $plays } reproduções
+social-their-posts = Recentes

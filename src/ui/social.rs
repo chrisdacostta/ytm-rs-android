@@ -40,10 +40,133 @@ pub(super) struct View {
     note: String,
     /// The code typed to let a new device in.
     code: String,
+    /// Someone's profile page is open (their id).
+    person: Option<String>,
     pub loaded: bool,
 }
 
+/// Open someone's profile page in Friends.
+pub(super) fn open_person(app: &mut App, id: &str) {
+    app.social_view.person = Some(id.to_owned());
+    app.social.open_profile(id);
+    if app.page != Page::Social {
+        app.actions.push(Action::Go(Page::Social));
+    }
+}
+
+/// Lay `add` out in a column at most `max` wide, centered, so a wide window or a TV
+/// doesn't stretch rows across the screen.
+pub(super) fn centered(ui: &mut Ui, max: f32, add: impl FnOnce(&mut Ui)) {
+    let full = ui.available_width();
+    if full <= max + 48.0 {
+        add(ui);
+        return;
+    }
+    let pad = ((full - max) / 2.0).floor();
+    ui.horizontal_top(|ui| {
+        ui.add_space(pad);
+        ui.vertical(|ui| {
+            ui.set_width(max);
+            add(ui);
+        });
+    });
+}
+
+/// Wide enough for the feed beside the friends' ranking (a computer or a TV).
+const TWO_COLUMNS: f32 = 1040.0;
+const SIDE: f32 = 320.0;
+
 pub(super) fn page(app: &mut App, ui: &mut Ui) {
+    let wide = ui.available_width() >= TWO_COLUMNS;
+    let signed_in = app.social.state().me.is_some();
+    if wide && signed_in && app.social_view.person.is_none() {
+        // The page beside the week's ranking and people to follow.
+        let main = (ui.available_width() - SIDE - 32.0).min(720.0);
+        let pad = ((ui.available_width() - main - SIDE - 32.0) / 2.0).max(0.0).floor();
+        ui.horizontal_top(|ui| {
+            ui.add_space(pad);
+            ui.vertical(|ui| {
+                ui.set_width(main);
+                page_column(app, ui);
+            });
+            ui.add_space(32.0);
+            ui.vertical(|ui| {
+                ui.set_width(SIDE);
+                side(app, ui);
+            });
+        });
+    } else {
+        centered(ui, 720.0, |ui| page_column(app, ui));
+    }
+}
+
+/// Beside the page on a wide screen: this week's ranking and people to follow.
+fn side(app: &mut App, ui: &mut Ui) {
+    let accent = app.accent_color();
+    ui.add_space(52.0);
+    let (_, board) = app.social.ranking(7);
+    let frame = egui::Frame::new().fill(theme::glass(0.05)).corner_radius(RADIUS).inner_margin(egui::Margin::same(14));
+    frame.show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(egui::RichText::new(crate::tr!("social-side-ranking")).font(theme::bold(16.0)).color(theme::text()));
+        ui.add_space(6.0);
+        match &board {
+            None => {
+                widgets::note(ui, crate::tr!("social-loading"), theme::regular(13.0), theme::text_dim());
+            }
+            Some(rows) => {
+                for (i, row) in rows.iter().take(6).enumerate() {
+                    if standing_row(ui, i, row, accent) && !row.me {
+                        open_person(app, &row.person.id);
+                    }
+                }
+                ui.add_space(4.0);
+                if ui.add(egui::Button::new(egui::RichText::new(crate::tr!("social-see-ranking")).color(accent)).frame(false)).clicked() {
+                    app.actions.push(Action::Go(Page::Stats));
+                }
+            }
+        }
+    });
+    let suggestions = app.social.state().suggestions.clone();
+    if !suggestions.is_empty() {
+        ui.add_space(16.0);
+        frame.show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(crate::tr!("social-suggestions")).font(theme::bold(16.0)).color(theme::text()));
+            ui.add_space(6.0);
+            for p in suggestions.iter().take(5) {
+                person_row(app, ui, p, accent);
+            }
+        });
+    }
+}
+
+/// One line of the friends' ranking: place, picture, name, their top song, time. True when tapped.
+pub(super) fn standing_row(ui: &mut Ui, index: usize, row: &crate::social::Standing, accent: Color32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
+    let response = widgets::named(response, &row.person.name);
+    if row.me {
+        ui.painter().rect_filled(rect, 12.0, theme::with_alpha(accent, 0.14));
+    } else if response.hovered() {
+        ui.painter().rect_filled(rect, 12.0, theme::glass(0.06));
+    }
+    let place = pos2(rect.left() + 16.0, rect.center().y);
+    let color = if index < 3 { accent } else { theme::text_dim() };
+    ui.painter().text(place, Align2::CENTER_CENTER, (index + 1).to_string(), theme::bold(15.0), color);
+    avatar(ui, &row.person, Rect::from_center_size(pos2(rect.left() + 52.0, rect.center().y), vec2(38.0, 38.0)));
+    let time = crate::stats::duration_label(row.secs);
+    let time_w = ui.painter().layout_no_wrap(time.clone(), theme::semibold(13.0), Color32::PLACEHOLDER).size().x;
+    let left = rect.left() + 80.0;
+    let w = (rect.right() - 12.0 - time_w - 10.0 - left).max(30.0);
+    let name = if row.me { format!("{} · {}", row.person.name, crate::tr!("social-you")) } else { row.person.name.clone() };
+    widgets::text_at(ui, pos2(left, rect.center().y - 17.0), &name, theme::semibold(14.0), theme::text(), w);
+    let sub = row.top.as_deref().map_or_else(|| crate::tr!("social-no-plays").to_owned(), |t| format!("♪ {t}"));
+    widgets::text_at(ui, pos2(left, rect.center().y + 2.0), &sub, theme::regular(12.0), theme::text_dim(), w);
+    ui.painter().text(pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, time, theme::semibold(13.0), theme::text());
+    response.clicked()
+}
+
+fn page_column(app: &mut App, ui: &mut Ui) {
     let accent = app.accent_color();
     if !app.social_view.loaded {
         app.social_view.loaded = true;
@@ -88,6 +211,10 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
         sign_up(app, ui, accent);
         return;
     };
+    if app.social_view.person.is_some() {
+        person_page(app, ui, accent);
+        return;
+    }
 
     tabs(app, ui, me.unread);
     ui.add_space(12.0);
@@ -95,6 +222,64 @@ pub(super) fn page(app: &mut App, ui: &mut Ui) {
         Tab::Feed => feed(app, ui, accent),
         Tab::Inbox => inbox(app, ui),
         Tab::Profile => profile(app, ui, &me, accent),
+    }
+}
+
+/// Someone's profile: who they are, follow, and what they played this week.
+fn person_page(app: &mut App, ui: &mut Ui, accent: Color32) {
+    if ui.add(egui::Button::new(egui::RichText::new(format!("‹ {}", crate::tr!("social-back"))).font(theme::semibold(14.0)).color(theme::text())).frame(false)).clicked() {
+        app.social_view.person = None;
+        return;
+    }
+    ui.add_space(8.0);
+    let profile = app.social.state().profile.clone();
+    let Some(p) = profile.filter(|p| Some(&p.person.id) == app.social_view.person.as_ref()) else {
+        widgets::note(ui, crate::tr!("social-loading"), theme::regular(14.0), theme::text_dim());
+        return;
+    };
+    let (top, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), Sense::hover());
+    avatar(ui, &p.person, Rect::from_min_size(top.left_top() + vec2(0.0, 6.0), vec2(84.0, 84.0)));
+    let left = top.left() + 100.0;
+    let w = top.right() - left;
+    widgets::text_at(ui, pos2(left, top.top() + 14.0), &p.person.name, theme::bold(20.0), theme::text(), w);
+    let handle = if p.follows_you { format!("@{} · {}", p.person.handle, crate::tr!("social-follows-you")) } else { format!("@{}", p.person.handle) };
+    widgets::text_at(ui, pos2(left, top.top() + 40.0), &handle, theme::regular(14.0), theme::text_dim(), w);
+    let counts = crate::tr!("social-counts", followers = p.followers, following = p.following_count);
+    widgets::text_at(ui, pos2(left, top.top() + 62.0), &counts, theme::semibold(13.0), theme::text(), w);
+    ui.add_space(10.0);
+    let label = if p.person.following { crate::tr!("social-following-button") } else { crate::tr!("social-follow") };
+    let clicked = if p.person.following { soft_button(ui, label) } else { big_button(ui, label, accent, true) };
+    if clicked {
+        app.social.follow(&p.person, !p.person.following);
+    }
+    let Some(week) = p.week.filter(|_| p.shows) else {
+        empty(ui, crate::tr!("social-private"));
+        return;
+    };
+    heading(ui, crate::tr!("social-their-week"));
+    let summary = crate::tr!("social-week-line", time = crate::stats::duration_label(week.secs), plays = week.plays);
+    widgets::note(ui, &summary, theme::regular(14.0), theme::text_dim());
+    ui.add_space(6.0);
+    for s in week.top_songs.iter().take(5) {
+        let item = Item { target_kind: "song".into(), target_id: s.id.clone(), title: s.title.clone(), subtitle: s.artist.clone(), thumb: s.thumb.clone(), note: None };
+        if item_card(ui, &item) {
+            open(app, &item);
+        }
+        ui.add_space(8.0);
+    }
+    let posts = p.posts.unwrap_or_default();
+    if !posts.is_empty() {
+        heading(ui, crate::tr!("social-their-posts"));
+        for post in posts {
+            let verb = if post.kind == "share" { crate::tr!("social-shared-verb") } else { crate::tr!("social-listened-verb") };
+            let line = format!("{} · {}", verb, ago(post.at));
+            widgets::note(ui, &line, theme::regular(12.5), theme::text_dim());
+            ui.add_space(4.0);
+            if item_card(ui, &post.item) {
+                open(app, &post.item);
+            }
+            ui.add_space(12.0);
+        }
     }
 }
 
@@ -266,7 +451,9 @@ fn feed(app: &mut App, ui: &mut Ui, accent: Color32) {
     }
     for post in posts {
         let verb = if post.kind == "share" { crate::tr!("social-shared-verb") } else { crate::tr!("social-listened-verb") };
-        author_line(ui, &post.author, verb, post.at);
+        if author_line(ui, &post.author, verb, post.at) {
+            open_person(app, &post.author.id);
+        }
         if item_card(ui, &post.item) {
             open(app, &post.item);
         }
@@ -293,7 +480,9 @@ fn inbox(app: &mut App, ui: &mut Ui) {
     }
     for m in messages {
         let top = ui.cursor().min;
-        author_line(ui, &m.from, crate::tr!("social-sent-you"), m.at);
+        if author_line(ui, &m.from, crate::tr!("social-sent-you"), m.at) {
+            open_person(app, &m.from.id);
+        }
         // A dot on what arrived since the inbox was last opened.
         if m.unread {
             ui.painter().circle_filled(pos2(ui.max_rect().right() - 8.0, top.y + 16.0), 4.0, app.accent_color());
@@ -371,6 +560,22 @@ fn profile(app: &mut App, ui: &mut Ui, me: &crate::social::Me, accent: Color32) 
             person_row(app, ui, p, accent);
         }
     }
+    let (followers, suggestions) = {
+        let s = app.social.state();
+        (s.followers.clone(), s.suggestions.clone())
+    };
+    if !followers.is_empty() {
+        heading(ui, crate::tr!("social-followers"));
+        for p in &followers {
+            person_row(app, ui, p, accent);
+        }
+    }
+    if !suggestions.is_empty() && ui.available_width() < TWO_COLUMNS {
+        heading(ui, crate::tr!("social-suggestions"));
+        for p in &suggestions {
+            person_row(app, ui, p, accent);
+        }
+    }
     ui.add_space(24.0);
     if ui.add(egui::Button::new(egui::RichText::new(crate::tr!("social-delete")).color(theme::text_dim())).frame(false)).clicked() {
         app.social.delete();
@@ -394,14 +599,19 @@ fn person_row(app: &mut App, ui: &mut Ui, p: &Person, accent: Color32) {
     if widgets::named(ui.interact(button, ui.scope_id().with(("follow", &p.id)), Sense::click()), label).clicked() {
         app.social.follow(p, !p.following);
     }
+    let card = Rect::from_min_max(row.min, pos2(button.left() - 6.0, row.max.y));
+    if widgets::named(ui.interact(card, ui.scope_id().with(("person", &p.id)), Sense::click()), &p.name).clicked() {
+        open_person(app, &p.id);
+    }
 }
 
-/// "Name played · 5 min" over a post or message.
-fn author_line(ui: &mut Ui, p: &Person, verb: &str, at: i64) {
-    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
+/// "Name played · 5 min" over a post or message. True when tapped.
+fn author_line(ui: &mut Ui, p: &Person, verb: &str, at: i64) -> bool {
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     avatar(ui, p, Rect::from_center_size(pos2(row.left() + 16.0, row.center().y), vec2(32.0, 32.0)));
     let line = format!("{} {verb} · {}", p.name, ago(at));
     widgets::text_at(ui, pos2(row.left() + 42.0, row.center().y - 9.0), &line, theme::semibold(13.5), theme::text(), row.width() - 42.0);
+    widgets::named(response, &p.name).clicked()
 }
 
 /// The song, playlist or album, with the note sent along. True when tapped.
