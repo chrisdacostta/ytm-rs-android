@@ -2818,7 +2818,7 @@ fn paint_words(
             }
             screen_quads.push((r, q.uv, q.letter, q.letters, 1.0));
         }
-        if look.glow > 0.05 && look.glow_alpha >= GLOW_INVISIBLE && !dev_off("glow") {
+        if look.glow > 0.05 && look.glow_alpha >= GLOW_INVISIBLE && !dev_off("glow") && !light() {
             glow.push(GlowJob {
                 key: (key.0, key.1, key.2, wi as u32),
                 quads: screen_quads,
@@ -3109,7 +3109,7 @@ impl Glow {
         atlas_size: [usize; 2],
         ppp: f32,
     ) -> Option<(TextureId, Rect, Rect)> {
-        if dev_off("blur") {
+        if dev_off("blur") || light() {
             return None;
         }
         if let Some(hit) = self.cached_line(ctx, key, radius, scale) {
@@ -3722,6 +3722,18 @@ impl Glow {
         self.textures.insert(key, (s, now));
         out
     }
+}
+
+static LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Lyrics without their blur and glow: on a TV, whose small processor would draw them
+/// slowly (each is a Gaussian blur worked out on the processor, again as lines move).
+pub fn set_light(on: bool) {
+    LIGHT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn light() -> bool {
+    LIGHT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Dev hook: YTM_LYR_OFF=glow,blur,view leaves those parts out (memory breakdowns).
