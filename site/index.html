@@ -1,30 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ytm-rs: a fast, native YouTube Music desktop app for Windows, macOS and Linux</title>
-<meta name="description" content="ytm-rs is a free, open-source YouTube Music desktop client written in Rust for Windows, macOS and Linux. An 11 MB download with word-by-word synced lyrics, romanization, 30 themes and no Electron.">
-<meta name="keywords" content="YouTube Music desktop app, YouTube Music client, YouTube Music Windows, YouTube Music Mac, YouTube Music Linux, native YouTube Music player, Rust music player, egui, synced lyrics, romanized lyrics, Electron alternative, open source">
-<link rel="canonical" href="https://grapedjuice.github.io/ytm-rs/">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="author" content="grapedjuice">
-<meta name="theme-color" content="#0b0707">
-<meta name="color-scheme" content="dark">
+<title>flowplay · Play fluido. Música grátis com os amigos no celular, na TV e no PC</title>
+<meta name="description" content="flowplay é um app de música grátis e de código aberto para celular Android, Android TV e PC Windows. Veja o que seus amigos ouvem, reaja, converse, acompanhe o Meu Ranking e ouça com letras sincronizadas.">
+<link rel="canonical" href="https://chrisdacostta.github.io/ytm-rs-android/">
+<meta name="theme-color" content="#08111F">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="index, follow">
 
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="ytm-rs">
-<meta property="og:title" content="ytm-rs: YouTube Music, without the browser">
-<meta property="og:description" content="A native YouTube Music desktop app for Windows, macOS and Linux, written in Rust. Word-by-word synced lyrics with romanization, 30 themes, free and open source.">
-<meta property="og:url" content="https://grapedjuice.github.io/ytm-rs/">
-<meta property="og:image" content="https://grapedjuice.github.io/ytm-rs/og.png">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="flowplay">
+<meta property="og:title" content="flowplay · Play fluido">
+<meta property="og:description" content="Música com os amigos, de graça, no celular, na TV e no PC. Sem assinatura e de código aberto.">
+<meta property="og:url" content="https://chrisdacostta.github.io/ytm-rs-android/">
+<meta property="og:image" content="https://chrisdacostta.github.io/ytm-rs-android/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ytm-rs, a native YouTube Music app, showing synced Japanese lyrics with romanization">
+<meta property="og:image:alt" content="O símbolo e o nome flowplay, o texto Play fluido e um celular mostrando o feed de Amigos">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ytm-rs: YouTube Music, without the browser">
-<meta name="twitter:description" content="A native YouTube Music desktop app for Windows, macOS and Linux, written in Rust. Word-by-word lyrics, 30 themes, open source.">
-<meta name="twitter:image" content="https://grapedjuice.github.io/ytm-rs/og.png">
+<meta name="twitter:title" content="flowplay · Play fluido">
+<meta name="twitter:description" content="Música com os amigos, de graça, no celular, na TV e no PC.">
+<meta name="twitter:image" content="https://chrisdacostta.github.io/ytm-rs-android/og.png">
 
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -33,628 +32,679 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap&text=%E3%81%82%E3%81%84%E3%81%8B%E3%81%8F%E3%81%95%E3%81%96%E3%81%99%E3%81%9A%E3%81%9E%E3%81%9F%E3%81%AB%E3%81%AE%E3%81%AF%E3%81%BF%E3%82%84%E3%82%86%E3%82%89%E3%82%8A%E3%82%8B%E3%82%8F%E3%82%93%E5%87%BA%E5%8C%82%E5%BC%A5%E6%96%87%E7%94%9F%E7%A9%BA%E8%A6%8B%E9%99%90%E9%9B%B2A">
-<link rel="stylesheet" href="vendor/lenis.css?v=__V__">
-<link rel="stylesheet" href="styles.css?v=__V__">
-<link rel="preload" as="image" href="img/app/now-playing-1600.webp" imagesrcset="img/app/now-playing-800.webp 800w, img/app/now-playing-1600.webp 1600w" imagesizes="(max-width: 1100px) 100vw, 1100px">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="preload" as="image" href="img/shots/ph-home.webp" fetchpriority="high">
+<link rel="stylesheet" href="styles.css">
 
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "SoftwareApplication",
-      "@id": "https://grapedjuice.github.io/ytm-rs/#app",
-      "name": "ytm-rs",
-      "alternateName": "ytm-rs YouTube Music client",
-      "description": "A fast, lightweight, native YouTube Music desktop client written in Rust with egui and rodio. Word-by-word synced lyrics with romanization and translation, 30 themes, 256 kbps audio with Premium, uploads, listening together, Spotify playlist transfer, Discord Rich Presence and automatic updates.",
-      "applicationCategory": "MultimediaApplication",
-      "applicationSubCategory": "Music player",
-      "operatingSystem": "Windows, macOS, Linux",
-      "softwareVersion": "0.3.0",
-      "url": "https://grapedjuice.github.io/ytm-rs/",
-      "downloadUrl": "https://github.com/grapedjuice/ytm-rs/releases/latest",
-      "installUrl": "https://github.com/grapedjuice/ytm-rs/releases/latest",
-      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-      "isAccessibleForFree": true,
-      "image": "https://grapedjuice.github.io/ytm-rs/og.png",
-      "screenshot": [
-        "https://grapedjuice.github.io/ytm-rs/img/app/now-playing-1600.webp",
-        "https://grapedjuice.github.io/ytm-rs/img/app/jp-1600.webp",
-        "https://grapedjuice.github.io/ytm-rs/img/app/spinning-record-1600.webp"
-      ],
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "author": { "@type": "Person", "name": "grapedjuice", "url": "https://github.com/grapedjuice" },
-      "sameAs": ["https://github.com/grapedjuice/ytm-rs"]
-    },
-    {
-      "@type": "SoftwareSourceCode",
-      "name": "ytm-rs",
-      "codeRepository": "https://github.com/grapedjuice/ytm-rs",
-      "programmingLanguage": "Rust",
-      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-      "targetProduct": { "@id": "https://grapedjuice.github.io/ytm-rs/#app" }
-    },
-    {
-      "@type": "WebSite",
-      "name": "ytm-rs",
-      "url": "https://grapedjuice.github.io/ytm-rs/"
-    },
-    {
-      "@type": "FAQPage",
-      "mainEntity": [
-        { "@type": "Question", "name": "Is ytm-rs free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. ytm-rs is free and open source under the GPL-3.0 license. There are no ads, accounts or paid tiers in the app itself." } },
-        { "@type": "Question", "name": "Is ytm-rs an official YouTube Music app?", "acceptedAnswer": { "@type": "Answer", "text": "No. ytm-rs is an unofficial client built by an independent developer. It talks to the same services music.youtube.com uses, so changes on YouTube's side can occasionally affect playback, sign-in or lyrics." } },
-        { "@type": "Question", "name": "Do I need YouTube Premium to use ytm-rs?", "acceptedAnswer": { "@type": "Answer", "text": "No. You can browse, search and play without signing in. Signing in unlocks your home feed, library, likes and history. If your account has Premium, Premium-only songs play natively and everything plays at 256 kbps." } },
-        { "@type": "Question", "name": "Does ytm-rs run on macOS or Linux?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Every release has a Windows installer, a macOS disk image for Apple silicon and Intel (macOS 11 or later), and a Linux build with a one-line installer. Each platform also has a portable download." } },
-        { "@type": "Question", "name": "Where do the synced lyrics come from?", "acceptedAnswer": { "@type": "Answer", "text": "Synced lyrics come from every source the Better Lyrics extension uses, including Better Lyrics, Unison and LRCLib. If one has nothing for a song, the next takes over. Romanization and translations for Japanese, Korean, Chinese and other non-Latin lyrics come from the lyrics when they include them, otherwise from Unison or Google Translate." } },
-        { "@type": "Question", "name": "How does ytm-rs update?", "acceptedAnswer": { "@type": "Answer", "text": "The installed app checks GitHub for new releases, downloads them in the background and installs when you close it. You can also restart to update right away, or turn updates off in Settings." } }
-      ]
-    }
-  ]
+  "@type": "SoftwareApplication",
+  "name": "flowplay",
+  "alternateName": "Play fluido",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Android 8+, Android TV, Windows",
+  "inLanguage": "pt-BR",
+  "url": "https://chrisdacostta.github.io/ytm-rs-android/",
+  "image": "https://chrisdacostta.github.io/ytm-rs-android/og.png",
+  "downloadUrl": "https://github.com/chrisdacostta/ytm-rs-android/releases/latest/download/ytm-rs-android.apk",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" }
 }
 </script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M1.5 20h21"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17V11M13 17V7M18 17v-4"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 6h13M3 12h13M3 18h9M19 14v7m0 0 2.5-2.5M19 21l-2.5-2.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-together" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17v-5l2-5h14l2 5v5"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="8" r="2"/><path d="M12 14v.01M12 17v.01"/></symbol>
+  <symbol id="i-cast" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 12a9 9 0 0 1 8 8M2 16a5 5 0 0 1 4 4M2 20h.01"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
 
-<header class="nav" id="nav">
-  <a class="nav__brand" href="#top" aria-label="ytm-rs home">
-    <img src="icon-192.png" alt="" width="28" height="28">
-    <span>ytm-rs</span>
-  </a>
-  <nav class="nav__links" aria-label="Sections">
-    <a href="#features">Features</a>
-    <a href="#lyrics">Lyrics</a>
-    <a href="#themes">Themes</a>
-    <a href="#engine">Under the hood</a>
-    <a href="#faq">FAQ</a>
-  </nav>
-  <div class="nav__actions">
-    <a class="gh-pill" href="https://github.com/grapedjuice/ytm-rs" rel="noopener" aria-label="ytm-rs on GitHub">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-      <span class="gh-pill__label">Star</span>
-      <span class="gh-pill__count" data-stars>9</span>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="top" id="topo">
+  <div class="wrap top__in">
+    <a class="logo" href="#topo" aria-label="flowplay, início da página">
+      <img src="img/brand/symbol.webp" alt="" width="34" height="34">
+      <img class="logo__word" src="img/brand/wordmark.png" alt="flowplay" width="104" height="25">
     </a>
-    <a class="gh-pill nav__discord" href="https://discord.gg/wj9ycNgHV6" rel="noopener" aria-label="Join the ytm-rs Discord">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-      <span class="gh-pill__label">Discord</span>
+    <nav class="nav" id="menu" aria-label="Seções">
+      <a href="#gratis">Grátis</a>
+      <a href="#amigos">Amigos</a>
+      <a href="#ouvir">Recursos</a>
+      <a href="#aparelhos">Aparelhos</a>
+      <a href="#baixar">Instalar</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
+    <a class="btn btn--grad btn--sm top__cta" href="#baixar" data-download>
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Baixar grátis</span>
     </a>
-    <a class="btn btn--sm btn--primary" href="#download">Download</a>
+    <button class="menu-btn" type="button" aria-controls="menu" aria-expanded="false" aria-label="Abrir menu">
+      <svg class="ic ic--open" aria-hidden="true"><use href="#i-menu"/></svg>
+      <svg class="ic ic--close" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
   </div>
 </header>
 
-<main id="main">
+<main id="conteudo">
 
-<!-- ============ HERO ============ -->
-<section class="hero" id="top" aria-labelledby="hero-title">
-  <canvas class="hero__bg" data-warp="hero" aria-hidden="true"></canvas>
-  <div class="hero__grain" aria-hidden="true"></div>
-  <div class="hero__inner">
-    <a class="chip" href="https://github.com/grapedjuice/ytm-rs/releases/latest" rel="noopener">
-      <span class="chip__dot"></span>
-      <span data-version>v0.2.25</span> is out
-      <span class="chip__sep"></span>
-      <span class="chip__more">Release notes →</span>
-    </a>
-    <h1 class="hero__title karaoke" id="hero-title">
-      <span class="kline"><span class="kw">YouTube</span> <span class="kw">Music,</span></span>
-      <span class="kline"><span class="kw">without</span> <span class="kw">the</span> <span class="kw">browser.</span></span>
-    </h1>
-    <p class="hero__sub">
-      ytm-rs is a native YouTube Music app for Windows, macOS and Linux, written in Rust. Word-by-word synced lyrics, romanization and 30 themes in an 11&nbsp;MB download that draws nothing at all when you aren't looking.
-    </p>
-    <div class="hero__cta">
-      <a class="btn btn--primary btn--lg" href="#download" data-dl>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3v11.17l4.59-4.58L18 11l-6 6-6-6 1.41-1.41L11 14.17V3zM5 19h14v2H5z"/></svg>
-        <span data-os-label>Download</span>
-      </a>
-      <a class="btn btn--ghost btn--lg" href="https://github.com/grapedjuice/ytm-rs" rel="noopener">View source</a>
-    </div>
-    <p class="hero__meta">Free and open source · GPL-3.0 · No account needed to listen</p>
+<!-- HERO -->
+<section class="hero">
+  <div class="hero__bg" aria-hidden="true">
+    <svg class="waves" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="#C6FF3D"/><stop offset=".5" stop-color="#39E65C"/><stop offset="1" stop-color="#16C6D0"/></linearGradient>
+      </defs>
+      <path d="M0 210 C 240 140, 420 290, 720 210 S 1200 120, 1440 200" />
+      <path d="M0 240 C 260 180, 470 310, 760 235 S 1220 160, 1440 230" />
+      <path d="M0 270 C 300 220, 520 330, 800 262 S 1240 200, 1440 262" />
+    </svg>
   </div>
-
-  <div class="scrollframe" data-scrollframe>
-    <div class="scrollframe__stage">
-      <figure class="device" data-device>
-        <div class="device__bar" aria-hidden="true"><i></i><i></i><i></i><span>ytm-rs</span></div>
-        <img src="img/app/now-playing-1600.webp" srcset="img/app/now-playing-800.webp 800w, img/app/now-playing-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="881" alt="ytm-rs now playing BIRDS OF A FEATHER by Billie Eilish, with word-by-word synced lyrics over an animated album-art background" fetchpriority="high">
+  <div class="wrap hero__in">
+    <div class="hero__text">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Estamos de cara nova</p>
+      <h1 class="hero__title">Play fluido.<br><span class="grad-text">Sua música e seus amigos</span> em todo lugar.</h1>
+      <p class="hero__lead">O flowplay é um app de música <strong>grátis</strong> para o celular Android, a TV e o PC com Windows. Veja o que seus amigos estão ouvindo, reaja, converse e acompanhe o seu ranking, com letras sincronizadas e downloads.</p>
+      <div class="hero__ctas">
+        <a class="btn btn--grad btn--lg" href="#baixar" data-download>
+          <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Baixar grátis</span>
+        </a>
+        <a class="btn btn--ghost btn--lg" href="#amigos">Conhecer o app</a>
+      </div>
+      <ul class="hero__facts" aria-label="Destaques">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>100% grátis, sem assinatura</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Código aberto</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Celular, TV e PC</li>
+      </ul>
+    </div>
+    <div class="hero__art">
+      <div class="glow" aria-hidden="true"></div>
+      <figure class="phone phone--back">
+        <img src="img/shots/ph-np.webp" width="800" height="1720" alt="Tela Tocando agora do flowplay no celular, com a capa, o botão de play em degradê e as abas Música, Letras, Próximas e Relacionadas" decoding="async">
+      </figure>
+      <figure class="phone phone--front">
+        <img src="img/shots/ph-home.webp" width="800" height="1720" alt="Tela Início do flowplay no celular: Continuar ouvindo, Meu Ranking, Amigos e atalhos para Faixas curtidas, Downloads, Histórico e Juntos" fetchpriority="high" decoding="async">
       </figure>
     </div>
   </div>
 </section>
 
-<!-- ============ STATS ============ -->
-<section class="stats" aria-label="By the numbers">
-  <div class="stats__grid">
-    <div class="stat"><span class="stat__num"><b data-tick="11">0</b><small>MB</small></span><span class="stat__label">download</span></div>
-    <div class="stat"><span class="stat__num"><b data-tick="130" data-prefix="~">0</b><small>MB</small></span><span class="stat__label">memory while playing</span></div>
-    <div class="stat"><span class="stat__num"><b data-tick="0">0</b><small>fps</small></span><span class="stat__label">drawn when idle</span></div>
-    <div class="stat"><span class="stat__num"><b data-tick="27">0</b></span><span class="stat__label">community themes</span></div>
-  </div>
-  <p class="stats__note">Measured with v0.3.0 on Windows 11: private memory with a song playing, and frames drawn with the window idle.</p>
-</section>
-
-<!-- ============ FEATURES ============ -->
-<section class="section" id="features" aria-labelledby="features-title">
-  <div class="section__head">
-    <p class="eyebrow">Features</p>
-    <h2 id="features-title">Everything you use YouTube Music for.</h2>
-    <p class="lede">Your feed, your library and your playlists, in a small native app that stays out of the way.</p>
-  </div>
-
-  <div class="bento">
-    <article class="card" data-glow>
-      <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg></span>
-      <h3>Your feed and library</h3>
-      <p>Listen again, Quick picks, your mixes and mood filters, plus liked songs, saved albums, playlists and history once you sign in.</p>
-    </article>
-    <article class="card" data-glow>
-      <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg></span>
-      <h3>Even volume, quick skips</h3>
-      <p>Loudness normalization, the next song loaded ahead for instant skips, and 256 kbps audio with Premium. Queue, radio, shuffle, repeat and autoplay included.</p>
-    </article>
-    <article class="card" data-glow>
-      <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-5-5m5 5 5-5M4 20h16"/></svg></span>
-      <h3>Downloads for offline</h3>
-      <p>Save any song as a tagged .m4a with its cover art, at the best quality your account gets. Downloaded songs play from the file, even offline.</p>
-    </article>
-    <article class="card" data-glow>
-      <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg></span>
-      <h3>Upload your own files</h3>
-      <p>Drop MP3, M4A, FLAC, OGG or WMA files on the window. They go to your YouTube Music library, tags and cover art included.</p>
-    </article>
-    <article class="card" data-glow>
-      <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
-      <h3>Feels like part of your desktop</h3>
-      <p>Media keys and system media controls on Windows, macOS and Linux, close to tray, Discord Rich Presence and Last.fm scrobbling.</p>
-    </article>
-    <article class="card" data-glow>
-      <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg></span>
-      <h3>Updates itself</h3>
-      <p>New versions download in the background and install when you close the app, with release notes written by a person.</p>
-    </article>
-  </div>
-
-  <div class="rows">
-    <article class="row">
-      <div class="row__copy">
-        <p class="eyebrow">Listen together</p>
-        <h3>Same song, same second, different rooms.</h3>
-        <p>Start a jam and share the code or the link. Friends who open it land straight in ytm-rs and hear what you're playing at the same moment, each streaming it on their own.</p>
-        <ul class="feat__list">
-          <li><b>Up to 16 people</b> in one jam, kept within a tenth of a second of the host.</li>
-          <li><b>You set the rules.</b> Let guests add songs, control playback, both or neither.</li>
-          <li><b>Guest picks play next,</b> marked with who added them.</li>
-        </ul>
-      </div>
-      <figure class="row__shot">
-        <img src="img/app/jam-770.webp" srcset="img/app/jam-385.webp 385w, img/app/jam-770.webp 770w" sizes="(max-width: 900px) 92vw, 620px" width="770" height="459" loading="lazy" alt="The Listen together page in ytm-rs: host a jam with your name, or join one with a code">
-      </figure>
-    </article>
-
-    <article class="row row--flip">
-      <div class="row__copy">
-        <p class="eyebrow">Transfer from Spotify</p>
-        <h3>Bring your Spotify library with you.</h3>
-        <p>Pick a playlist or your Liked Songs, or paste any public playlist link, and keep listening while ytm-rs finds every song on YouTube Music.</p>
-        <ul class="feat__list">
-          <li><b>Asks when it isn't sure</b> about a match, then makes a private playlist.</li>
-          <li><b>Liked Songs go to Liked Music</b> in the same order as on Spotify.</li>
-          <li><b>Picks up where it left off</b> if a transfer gets interrupted.</li>
-        </ul>
-      </div>
-      <figure class="row__shot">
-        <img src="img/app/transfer-1105.webp" srcset="img/app/transfer-553.webp 553w, img/app/transfer-1105.webp 1105w" sizes="(max-width: 900px) 92vw, 620px" width="1105" height="612" loading="lazy" alt="The Transfer from Spotify page in ytm-rs with a public playlist link pasted in, Today&apos;s Top Hits picked, and the new YouTube Music playlist named after it">
-      </figure>
-    </article>
-
-    <article class="row">
-      <div class="row__copy">
-        <p class="eyebrow">Any language</p>
-        <h3>Read along, even when you can't read it.</h3>
-        <p>Japanese, Korean, Chinese and other non-Latin lyrics get romanization and a translation in their own rows under every line, filling in word by word as they're sung.</p>
-        <ul class="feat__list">
-          <li><b>Every Better Lyrics source,</b> with the next one taking over when a source has nothing.</li>
-          <li><b>Click a line</b> to jump there, or nudge the timing per song.</li>
-        </ul>
-      </div>
-      <figure class="row__shot">
-        <img src="img/app/jp-1600.webp" srcset="img/app/jp-800.webp 800w, img/app/jp-1600.webp 1600w" sizes="(max-width: 900px) 92vw, 620px" width="1600" height="900" loading="lazy" alt="Now playing アイドル (Idol) by YOASOBI, with Japanese lyrics filling word by word, romaji in a pill and an English translation under each line">
-      </figure>
-    </article>
-
-    <article class="row row--flip">
-      <div class="row__copy">
-        <p class="eyebrow">Browse</p>
-        <h3>Your home feed, artists and search.</h3>
-        <p>Everything comes straight from YouTube Music, so your mixes and recommendations are the ones you already know. Keep scrolling and more loads in.</p>
-        <ul class="feat__list">
-          <li><b>Artist pages</b> with top songs, albums, singles and radio.</li>
-          <li><b>Charts and new releases</b> in Explore, and search across everything.</li>
-        </ul>
-      </div>
-      <figure class="row__shot">
-        <img src="img/app/home-tall-1440.webp" srcset="img/app/home-tall-720.webp 720w, img/app/home-tall-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 620px" width="1440" height="960" loading="lazy" alt="ytm-rs home page with mood filters, song mixes and playlists">
-      </figure>
-    </article>
-  </div>
-</section>
-
-<!-- ============ LYRICS DEMO ============ -->
-<section class="section lyrics" id="lyrics" aria-labelledby="lyrics-title">
-  <div class="section__head">
-    <p class="eyebrow">Synced lyrics</p>
-    <h2 id="lyrics-title">Lyrics that keep up with you.</h2>
-    <p class="lede">Words fill in as they're sung, the way the Better Lyrics extension draws them. Try it below with six of the app's lyric styles, using the same numbers as its theme presets.</p>
-  </div>
-
-  <div class="player" data-player data-theme="classic">
-    <canvas class="player__bg" data-warp="player" aria-hidden="true"></canvas>
-    <div class="player__scrim" aria-hidden="true"></div>
-    <div class="player__top">
-      <span class="player__badge">Live demo</span>
-      <div class="player__toggles">
-        <button class="pill" type="button" data-toggle="romaji" aria-pressed="true">あa Romaji</button>
-        <button class="pill" type="button" data-toggle="trans" aria-pressed="true">文A Translation</button>
-      </div>
+<!-- GRÁTIS -->
+<section class="section free" id="gratis" aria-labelledby="gratis-t">
+  <div class="wrap">
+    <div class="free__head">
+      <h2 id="gratis-t" class="h2">Grátis. <span class="grad-text">De verdade.</span></h2>
+      <p class="lead">Nada para pagar, nenhum plano escondido. O flowplay é feito em código aberto, e qualquer pessoa pode ver como ele funciona.</p>
     </div>
-    <div class="player__body">
-      <div class="player__art">
-        <canvas class="player__cover" data-cover width="512" height="512" role="img" aria-label="Cherry blossom artwork for Sakura Sakura"></canvas>
-        <div class="player__meta">
-          <strong lang="ja">さくら さくら <span lang="en">· Sakura Sakura</span></strong>
-          <span>Traditional Japanese folk song</span>
+    <ul class="free__grid">
+      <li class="card free__card">
+        <span class="badge-ic"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg></span>
+        <h3>Sem assinatura</h3>
+        <p>Baixar, instalar e usar o flowplay não custa nada. Sem período de teste e sem cartão de crédito.</p>
+      </li>
+      <li class="card free__card">
+        <span class="badge-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span>
+        <h3>Código aberto</h3>
+        <p>Todo o código está no GitHub, sob a licença GPL-3.0. Dá para conferir, sugerir melhorias e acompanhar cada versão.</p>
+      </li>
+      <li class="card free__card">
+        <span class="badge-ic"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>
+        <h3>Sem rastreamento</h3>
+        <p>O app não envia estatísticas de uso nem relatórios de erro. No Amigos, você escolhe se os outros veem o que você ouve.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- CARA NOVA -->
+<section class="section newlook" aria-labelledby="novo-t">
+  <div class="wrap">
+    <div class="center-head">
+      <p class="eyebrow eyebrow--plain">Novo nome, novo visual</p>
+      <h2 id="novo-t" class="h2">Estamos de cara nova</h2>
+      <p class="lead">O app agora se chama <strong>flowplay</strong>. Cores novas, botões mais redondos e um lado social para ouvir junto, no celular, na TV e no computador.</p>
+    </div>
+    <div class="trio" aria-label="A apresentação do flowplay nos três aparelhos">
+      <figure class="tv trio__tv">
+        <div class="tv__screen"><img src="img/shots/tv-intro.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="Apresentação Estamos de cara nova na TV, com o símbolo e o nome flowplay"></div>
+        <span class="tv__stand" aria-hidden="true"></span>
+      </figure>
+      <figure class="laptop trio__pc">
+        <div class="laptop__screen"><img src="img/shots/pc-intro.webp" width="2400" height="1560" loading="lazy" decoding="async" alt="Apresentação Estamos de cara nova no PC"></div>
+        <span class="laptop__base" aria-hidden="true"></span>
+      </figure>
+      <figure class="phone trio__ph">
+        <img src="img/shots/ph-intro.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Apresentação Estamos de cara nova no celular, com o botão Próximo">
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- AMIGOS -->
+<section class="section social" id="amigos" aria-labelledby="amigos-t">
+  <div class="wrap">
+    <div class="center-head">
+      <p class="eyebrow eyebrow--plain">Amigos</p>
+      <h2 id="amigos-t" class="h2">Música é melhor <span class="grad-text">com os amigos</span></h2>
+      <p class="lead">Crie um perfil sem e-mail nem senha, siga quem você conhece e veja o que cada um está ouvindo.</p>
+    </div>
+
+    <div class="show" data-show>
+      <div class="show__tabs" role="tablist" aria-label="Recursos do Amigos">
+        <button class="show__tab" role="tab" id="st-feed" aria-controls="sp-feed" aria-selected="true" data-shot="img/shots/ph-feed.webp" data-alt="Feed do Amigos no celular: Bia Lima compartilhou Blinding Lights com um recado, com os botões Reagir e Comentar">
+          <span class="show__ic"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span>
+          <span><strong>Feed dos amigos</strong><small>O que eles ouvem e compartilham</small></span>
+        </button>
+        <button class="show__tab" role="tab" id="st-moments" aria-controls="sp-moments" aria-selected="false" tabindex="-1" data-shot="img/shots/ph-moments.webp" data-alt="Momentos no celular: Onde você está ouvindo? com Academia escolhida e o Mix dos amigos para tocar">
+          <span class="show__ic"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span>
+          <span><strong>Momentos</strong><small>Onde você está ouvindo?</small></span>
+        </button>
+        <button class="show__tab" role="tab" id="st-chat" aria-controls="sp-chat" aria-selected="false" tabindex="-1" data-shot="img/shots/ph-chat.webp" data-alt="Conversa com Bia Lima no celular: uma música enviada com o recado Oi Bia! Ouve essa, marcada como Visto, e a resposta dela">
+          <span class="show__ic"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span>
+          <span><strong>Mensagens</strong><small>Converse e mande músicas</small></span>
+        </button>
+        <button class="show__tab" role="tab" id="st-rank" aria-controls="sp-rank" aria-selected="false" tabindex="-1" data-shot="img/shots/ph-ranking.webp" data-alt="Meu Ranking no celular: 3 h 10 min de tempo ouvido, 47 reproduções, 4 músicas, 2 artistas, o gráfico Dia a dia e os artistas mais ouvidos">
+          <span class="show__ic"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span>
+          <span><strong>Meu Ranking</strong><small>Seu tempo, suas músicas</small></span>
+        </button>
+      </div>
+
+      <div class="show__stage">
+        <div class="glow glow--cyan" aria-hidden="true"></div>
+        <figure class="phone show__phone">
+          <img data-show-img src="img/shots/ph-feed.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Feed do Amigos no celular: Bia Lima compartilhou Blinding Lights com um recado, com os botões Reagir e Comentar">
+        </figure>
+      </div>
+
+      <div class="show__panels">
+        <div class="show__panel" role="tabpanel" id="sp-feed" aria-labelledby="st-feed" tabindex="0">
+          <h3>Veja o que seus amigos estão ouvindo</h3>
+          <p>O feed mostra as músicas, álbuns e playlists que seus amigos compartilham e o que estão ouvindo agora. Toque e já começa a tocar.</p>
+          <ul class="ticks">
+            <li><strong>Reações com nome:</strong> Amei, Pura brasa, No repeat, Arrepiei e Dá vontade de dançar.</li>
+            <li><strong>Comentários com respostas</strong>, e você pode esconder comentários no que você publicou.</li>
+            <li><strong>Reaja no trecho certo:</strong> marque um segundo da música e quem segue você vê sua reação quando a música chegar ali.</li>
+            <li>Perfis com foto, seguidores e a semana de cada um. Bloquear e denunciar ficam a um toque.</li>
+          </ul>
+        </div>
+        <div class="show__panel" role="tabpanel" id="sp-moments" aria-labelledby="st-moments" tabindex="0" hidden>
+          <h3>Onde você está ouvindo?</h3>
+          <p>Escolha um momento (Academia, Casa, Trabalho, Carro, Estudando ou Festa) e ganhe um mix do que seus amigos ouvem nele.</p>
+          <ul class="ticks">
+            <li>O <strong>Mix dos amigos</strong> junta as músicas que vocês tocaram naquele momento, as mais ouvidas primeiro.</li>
+            <li>Veja quem também está ali, como “Bia Lima também está aqui”.</li>
+            <li>O momento aparece na sua foto por algumas horas e some sozinho.</li>
+          </ul>
+        </div>
+        <div class="show__panel" role="tabpanel" id="sp-chat" aria-labelledby="st-chat" tabindex="0" hidden>
+          <h3>Converse e mande músicas</h3>
+          <p>Fale com quem você segue ou com quem segue você. Mande um texto, uma música ou os dois juntos.</p>
+          <ul class="ticks">
+            <li>Mande a música que está tocando com um toque no botão de música.</li>
+            <li>Saiba quando a pessoa leu: aparece <strong>Visto</strong>.</li>
+            <li>Contador de mensagens não lidas e aviso quando chega uma nova.</li>
+            <li>Apague uma mensagem para os dois com <strong>Apagar para todos</strong>.</li>
+          </ul>
+        </div>
+        <div class="show__panel" role="tabpanel" id="sp-rank" aria-labelledby="st-rank" tabindex="0" hidden>
+          <h3>Meu Ranking</h3>
+          <p>Quanto tempo você ouviu, quantas reproduções, suas músicas e artistas mais ouvidos e um gráfico dia a dia. Em 7 dias, 30 dias ou desde o início.</p>
+          <ul class="ticks">
+            <li>Soma o que você ouviu em <strong>todos os seus aparelhos</strong> com o seu perfil: celular, TV e PC mostram os mesmos números.</li>
+            <li><strong>Ranking dos amigos:</strong> veja quem mais ouviu na semana e a música preferida de cada um.</li>
+            <li>Compartilhe o seu ranking com um toque.</li>
+          </ul>
         </div>
       </div>
-      <div class="player__lyrics" data-lyrics aria-live="off">
-        <div class="lyr__track" data-track></div>
-      </div>
-    </div>
-    <div class="player__bar">
-      <button class="playbtn" type="button" data-play aria-label="Pause">
-        <svg class="i-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
-        <svg class="i-play" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>
-      </button>
-      <span class="player__time" data-time>0:00</span>
-      <div class="player__progress" data-progress role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i data-fill></i></div>
-      <span class="player__time" data-dur>0:30</span>
     </div>
   </div>
-
-  <div class="themepick" role="radiogroup" aria-label="Lyric style">
-    <button type="button" role="radio" aria-checked="true" data-style="classic"><b>Classic</b><span>ytm-rs</span></button>
-    <button type="button" role="radio" aria-checked="false" data-style="apple"><b>Apple Music</b><span>tposejank</span></button>
-    <button type="button" role="radio" aria-checked="false" data-style="glow"><b>Lyric Glow</b><span>MatiuxXcd</span></button>
-    <button type="button" role="radio" aria-checked="false" data-style="burn"><b>Burn</b><span>semicolonhope</span></button>
-    <button type="button" role="radio" aria-checked="false" data-style="karaoke"><b>Opacity Karaoke</b><span>semicolonhope</span></button>
-    <button type="button" role="radio" aria-checked="false" data-style="spotlight"><b>Spotlight</b><span>boidushya</span></button>
-  </div>
-  <p class="fineprint">The demo plays the lyrics of さくら さくら (Sakura Sakura), a traditional Japanese folk song in the public domain. In the app, lyrics come from every source Better Lyrics uses, with the next one taking over when a source has nothing. Translations come from the lyrics when included, otherwise from Unison or Google Translate. Source, romanization, translation and timing controls sit next to Lyrics in the now-playing view.</p>
 </section>
 
-<!-- ============ THEMES ============ -->
-<section class="section themes" id="themes" aria-labelledby="themes-title">
-  <div class="themes__split">
-    <div class="themes__copy">
-      <p class="eyebrow">Themes</p>
-      <h2 id="themes-title">27 community themes, rebuilt natively.</h2>
-      <p class="lede">The Better Lyrics community made these as CSS for the browser. ytm-rs translates each one into native rendering: its lyrics, warped backdrop, cover, player bar, fonts and the rest of the app. Every theme credits its creators.</p>
-      <details class="themes__all">
-      <summary>All 27 community themes and their creators</summary>
-      <ul class="themes__names" aria-label="Included themes">
-        <li><b>Apple Music</b><span>tposejank</span></li>
-        <li><b>Apple Music Refine</b><span>ankit008-mishra</span></li>
-        <li><b>AppleTify</b><span>a-dogann</span></li>
-        <li><b>Better-YTM</b><span>WolftheE</span></li>
-        <li><b>Burn</b><span>semicolonhope</span></li>
-        <li><b>Clarity</b><span>Al Farrizi</span></li>
-        <li><b>Colorful Vocals</b><span>adaliea</span></li>
-        <li><b>Darky</b><span>ankit008-mishra</span></li>
-        <li><b>Dynamic Background</b><span>chengggit</span></li>
-        <li><b>EqualTweaks</b><span>thejosuep</span></li>
-        <li><b>Even Better Lyrics Plus</b><span>boidushya, noah</span></li>
-        <li><b>Expressive</b><span>decipher3114</span></li>
-        <li><b>Glassy Blur</b><span>ankit008-mishra</span></li>
-        <li><b>Lucid</b><span>drago-oo</span></li>
-        <li><b>Lyric Glow</b><span>MatiuxXcd</span></li>
-        <li><b>Material 3</b><span>adidotzip</span></li>
-        <li><b>Minimal</b><span>semicolonhope</span></li>
-        <li><b>Minimalism Music</b><span>notacoderlols</span></li>
-        <li><b>ModernPlayer</b><span>snw-mint</span></li>
-        <li><b>Opacity Based Karaoke</b><span>semicolonhope</span></li>
-        <li><b>reCover</b><span>mukeenanyafiq</span></li>
-        <li><b>Spicy for YouTube Music</b><span>olafix52</span></li>
-        <li><b>Spinning Record</b><span>Xtremerspro</span></li>
-        <li><b>Spotifont</b><span>mukeenanyafiq</span></li>
-        <li><b>Spotlight</b><span>boidushya</span></li>
-        <li><b>Sustain</b><span>boidushya</span></li>
-        <li><b>YouTube TV</b><span>mukeenanyafiq</span></li>
+<!-- OUVIR -->
+<section class="section light" id="ouvir" aria-labelledby="ouvir-t">
+  <div class="wrap">
+    <div class="center-head">
+      <p class="eyebrow eyebrow--plain">Para ouvir</p>
+      <h2 id="ouvir-t" class="h2">Tudo o que você espera de um bom player</h2>
+      <p class="lead">E um pouco mais. O mesmo app no celular, na TV e no PC, desenhado do zero para ser leve e rápido.</p>
+    </div>
+
+    <div class="listen">
+      <article class="card-l listen__np">
+        <div class="listen__copy">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span>
+          <h3>Tocando agora</h3>
+          <p>A capa em destaque, o play em degradê e tudo a um toque: aleatório, repetir, letras, a fila e músicas relacionadas.</p>
+          <ul class="mini-list">
+            <li><svg class="ic" aria-hidden="true"><use href="#i-lyrics"/></svg>Letras sincronizadas, com tradução</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>A fila das próximas músicas</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Reaja aqui, no segundo que quiser</li>
+          </ul>
+        </div>
+        <figure class="phone phone--sm">
+          <img src="img/shots/ph-np.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Tela Tocando agora no celular com Blinding Lights, de The Weeknd">
+        </figure>
+      </article>
+
+      <article class="card-l listen__theme">
+        <div class="listen__copy">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>
+          <h3>Escuro ou claro</h3>
+          <p>O tema flowplay vem no escuro e no claro, e ainda há o Preto puro e o Branco. São mais de 30 temas para escolher.</p>
+          <div class="seg" role="group" aria-label="Ver o app no modo">
+            <button type="button" class="seg__btn" aria-pressed="false" data-mode="dark">Escuro</button>
+            <button type="button" class="seg__btn" aria-pressed="true" data-mode="light">Claro</button>
+          </div>
+        </div>
+        <div class="theme-pair" data-mode-pair="light">
+          <figure class="phone phone--sm theme-pair__dark">
+            <img src="img/shots/ph-home.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Início no modo escuro">
+          </figure>
+          <figure class="phone phone--sm phone--light theme-pair__light">
+            <img src="img/shots/ph-light.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Início no modo claro, com fundo claro e detalhes em verde">
+          </figure>
+        </div>
+      </article>
+
+      <ul class="feat-grid">
+        <li class="feat">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></span>
+          <h3>Downloads</h3>
+          <p>Salve músicas para ouvir sem internet, com capa e letra. As baixadas ficam marcadas com a seta verde.</p>
+        </li>
+        <li class="feat">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+          <h3>Equalizador e ajustes por fone</h3>
+          <p>Equalizador de 10 bandas e normalização de volume. O app lembra os ajustes de cada fone, caixa de som ou carro.</p>
+        </li>
+        <li class="feat">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-together"/></svg></span>
+          <h3>Ouvir juntos</h3>
+          <p>Abra uma sala em Juntos, mande o código e até 16 pessoas ouvem a mesma música no mesmo instante.</p>
+        </li>
+        <li class="feat">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg></span>
+          <h3>Sua biblioteca</h3>
+          <p>Entre com o Google e suas playlists, curtidas e histórico aparecem iguais no celular, na TV e no PC.</p>
+        </li>
+        <li class="feat">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg></span>
+          <h3>No carro e por voz</h3>
+          <p>Funciona no Android Auto, e dá para pedir uma música pelo assistente de voz do celular.</p>
+        </li>
+        <li class="feat">
+          <span class="badge-ic badge-ic--light"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span>
+          <h3>Atualiza sozinho</h3>
+          <p>Quando sai versão nova, o app avisa, baixa e instala por cima. Nada se perde.</p>
+        </li>
       </ul>
+    </div>
+  </div>
+</section>
+
+<!-- APARELHOS -->
+<section class="section devices" id="aparelhos" aria-labelledby="aparelhos-t">
+  <div class="wrap">
+    <div class="center-head">
+      <p class="eyebrow eyebrow--plain">Celular, TV e PC</p>
+      <h2 id="aparelhos-t" class="h2">Um app, <span class="grad-text">três telas</span></h2>
+      <p class="lead">O mesmo perfil, os mesmos amigos e o mesmo ranking em todos os seus aparelhos.</p>
+    </div>
+
+    <div class="tabs" data-tabs>
+      <div class="tabs__list" role="tablist" aria-label="Aparelhos">
+        <button class="tabs__tab" role="tab" id="dt-phone" aria-controls="dp-phone" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>Celular</button>
+        <button class="tabs__tab" role="tab" id="dt-tv" aria-controls="dp-tv" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg>TV</button>
+        <button class="tabs__tab" role="tab" id="dt-pc" aria-controls="dp-pc" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg>PC</button>
+      </div>
+
+      <div class="tabs__panel device" role="tabpanel" id="dp-phone" aria-labelledby="dt-phone">
+        <div class="device__copy">
+          <h3>No celular Android</h3>
+          <p>Feito para o dedo: tudo a um toque, com a barra de baixo para Início, Explorar, Biblioteca, Juntos e Ajustes.</p>
+          <ul class="ticks">
+            <li>Início com Continuar ouvindo, Meu Ranking e Amigos.</li>
+            <li>Toque no botão de TV no topo do Início para tocar na TV da sala.</li>
+            <li>Controles na tela de bloqueio e música em segundo plano.</li>
+            <li>Android 8 ou mais novo.</li>
+          </ul>
+          <a class="btn btn--grad" href="https://github.com/chrisdacostta/ytm-rs-android/releases/latest/download/ytm-rs-android.apk"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Baixar APK grátis</a>
+        </div>
+        <div class="device__art device__art--phones">
+          <figure class="phone phone--md"><img src="img/shots/ph-feed.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Feed do Amigos no celular"></figure>
+          <figure class="phone phone--md phone--light"><img src="img/shots/ph-light-feed.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Feed do Amigos no celular, no modo claro"></figure>
+          <figure class="phone phone--md"><img src="img/shots/ph-msgs.webp" width="800" height="1720" loading="lazy" decoding="async" alt="Lista de conversas no celular"></figure>
+        </div>
+      </div>
+
+      <div class="tabs__panel device" role="tabpanel" id="dp-tv" aria-labelledby="dt-tv" hidden>
+        <div class="device__copy">
+          <h3>Na TV</h3>
+          <p>Para Android TV, Google TV e Fire TV. Tudo funciona com as setas e o OK do controle remoto.</p>
+          <ul class="ticks">
+            <li><strong>Pronto para tocar:</strong> a TV abre esperando o seu celular. Aperte OK para explorar na própria TV.</li>
+            <li><strong>Quem está ouvindo?</strong> Cada pessoa da casa tem o seu perfil.</li>
+            <li><strong>Controle pelo celular:</strong> escolha a música no celular e ela toca na TV (os dois no mesmo Wi-Fi).</li>
+            <li>Feed dos amigos e Meu Ranking na tela grande.</li>
+          </ul>
+          <a class="btn btn--ghost" href="#baixar" data-guide="tv">Como instalar na TV<svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <div class="device__art">
+          <div class="gallery" data-gallery>
+            <figure class="tv">
+              <div class="tv__screen"><img data-gallery-img src="img/shots/tv-wall.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="Tela Pronto para tocar na TV: no celular, abra o flowplay, toque no botão de TV no topo do Início e escolha TV da sala, ou aperte OK no controle para explorar"></div>
+              <span class="tv__stand" aria-hidden="true"></span>
+            </figure>
+            <div class="thumbs" role="group" aria-label="Telas da TV">
+              <button type="button" class="thumb" aria-pressed="true" data-src="img/shots/tv-wall.webp" data-alt="Tela Pronto para tocar na TV: no celular, abra o flowplay, toque no botão de TV no topo do Início e escolha TV da sala, ou aperte OK no controle para explorar"><img src="img/shots/tv-wall.webp" width="1920" height="1080" loading="lazy" decoding="async" alt=""><span>Pronto para tocar</span></button>
+              <button type="button" class="thumb" aria-pressed="false" data-src="img/shots/tv-profiles.webp" data-alt="Tela Quem está ouvindo? na TV, com Convidado e Adicionar perfil"><img src="img/shots/tv-profiles.webp" width="1920" height="1080" loading="lazy" decoding="async" alt=""><span>Quem está ouvindo?</span></button>
+              <button type="button" class="thumb" aria-pressed="false" data-src="img/shots/tv-friends.webp" data-alt="Feed do Amigos na TV, com Momentos e as publicações dos amigos"><img src="img/shots/tv-friends.webp" width="1920" height="1080" loading="lazy" decoding="async" alt=""><span>Amigos</span></button>
+              <button type="button" class="thumb" aria-pressed="false" data-src="img/shots/tv-ranking.webp" data-alt="Meu Ranking na TV, com o tempo ouvido e o gráfico dia a dia"><img src="img/shots/tv-ranking.webp" width="1920" height="1080" loading="lazy" decoding="async" alt=""><span>Meu Ranking</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs__panel device" role="tabpanel" id="dp-pc" aria-labelledby="dt-pc" hidden>
+        <div class="device__copy">
+          <h3>No PC com Windows</h3>
+          <p>Um app de verdade, leve e rápido, sem rodar um navegador escondido por trás.</p>
+          <ul class="ticks">
+            <li>Barra lateral com Amigos, Meu Ranking e Ouvir juntos.</li>
+            <li>Em telas largas, o ranking da semana aparece ao lado do feed.</li>
+            <li>Mini player, atalhos de teclado e controles de mídia do Windows.</li>
+            <li>Instalador ou versão portátil, sem precisar de administrador.</li>
+          </ul>
+          <a class="btn btn--ghost" href="#baixar" data-guide="windows">Como instalar no PC<svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <div class="device__art">
+          <div class="gallery" data-gallery>
+            <figure class="laptop">
+              <div class="laptop__screen"><img data-gallery-img src="img/shots/pc-friends.webp" width="2400" height="1560" loading="lazy" decoding="async" alt="Feed do Amigos no PC, com a barra lateral e o player embaixo"></div>
+              <span class="laptop__base" aria-hidden="true"></span>
+            </figure>
+            <div class="thumbs" role="group" aria-label="Telas do PC">
+              <button type="button" class="thumb" aria-pressed="true" data-src="img/shots/pc-friends.webp" data-alt="Feed do Amigos no PC, com a barra lateral e o player embaixo"><img src="img/shots/pc-friends.webp" width="2400" height="1560" loading="lazy" decoding="async" alt=""><span>Amigos</span></button>
+              <button type="button" class="thumb" aria-pressed="false" data-src="img/shots/pc-ranking.webp" data-alt="Meu Ranking no PC: tempo ouvido, reproduções, gráfico dia a dia e artistas mais ouvidos"><img src="img/shots/pc-ranking.webp" width="2400" height="1560" loading="lazy" decoding="async" alt=""><span>Meu Ranking</span></button>
+              <button type="button" class="thumb" aria-pressed="false" data-src="img/shots/pc-intro.webp" data-alt="Apresentação Estamos de cara nova no PC"><img src="img/shots/pc-intro.webp" width="2400" height="1560" loading="lazy" decoding="async" alt=""><span>Cara nova</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BAIXAR E INSTALAR -->
+<section class="section light install" id="baixar" aria-labelledby="baixar-t">
+  <div class="wrap">
+    <div class="center-head">
+      <p class="eyebrow eyebrow--plain">Baixar e instalar</p>
+      <h2 id="baixar-t" class="h2">Instale em poucos minutos</h2>
+      <p class="lead">Escolha o seu aparelho e siga o passo a passo. É grátis em todos.</p>
+    </div>
+
+    <div class="tabs" data-tabs data-install>
+      <div class="tabs__list tabs__list--light" role="tablist" aria-label="Guias de instalação">
+        <button class="tabs__tab" role="tab" id="it-android" aria-controls="ip-android" aria-selected="true" data-key="android"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span>Celular<span class="tabs__more"> Android</span></span></button>
+        <button class="tabs__tab" role="tab" id="it-tv" aria-controls="ip-tv" aria-selected="false" tabindex="-1" data-key="tv"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><span><span class="tabs__more">Android </span>TV</span></button>
+        <button class="tabs__tab" role="tab" id="it-windows" aria-controls="ip-windows" aria-selected="false" tabindex="-1" data-key="windows"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><span>PC<span class="tabs__more"> Windows</span></span></button>
+      </div>
+
+      <!-- Android -->
+      <div class="tabs__panel guide" role="tabpanel" id="ip-android" aria-labelledby="it-android">
+        <aside class="guide__side">
+          <div class="dl-card">
+            <h3>Celular Android</h3>
+            <p class="muted">Android 8 ou mais novo. Sempre a versão mais nova.</p>
+            <a class="btn btn--grad btn--block" href="https://github.com/chrisdacostta/ytm-rs-android/releases/latest/download/ytm-rs-android.apk"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Baixar APK grátis</a>
+            <p class="dl-card__file">Arquivo: <code>ytm-rs-android.apk</code></p>
+            <p class="small muted">Está no computador? Abra este site no celular, ou copie o link:</p>
+            <div class="copy">
+              <input id="apk-url" class="copy__input" type="text" readonly value="https://github.com/chrisdacostta/ytm-rs-android/releases/latest/download/ytm-rs-android.apk" aria-label="Link do APK">
+              <button class="copy__btn" type="button" data-copy="apk-url"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar</span></button>
+            </div>
+          </div>
+        </aside>
+        <ol class="steps">
+          <li>
+            <h4>Baixe o APK</h4>
+            <p>No celular, toque em <strong>Baixar APK grátis</strong>. Se o navegador perguntar se quer manter o arquivo, toque em <strong>Baixar mesmo assim</strong>.</p>
+          </li>
+          <li>
+            <h4>Abra o arquivo</h4>
+            <p>Toque na notificação do download, ou abra o app <strong>Arquivos</strong> e procure <code>ytm-rs-android.apk</code> em Downloads. (É o nome técnico do arquivo; o app instalado se chama flowplay.)</p>
+          </li>
+          <li>
+            <h4>Permita instalar apps desconhecidos</h4>
+            <p>Na primeira vez, o Android pede permissão. Toque em <strong>Configurações</strong>, ative <strong>Permitir desta fonte</strong> (instalar apps desconhecidos) para o navegador ou o gerenciador de arquivos e volte.</p>
+          </li>
+          <li>
+            <h4>Toque em Instalar</h4>
+            <p>Se o <strong>Play Protect</strong> mostrar um aviso, é porque o app não vem da Play Store. Toque em <strong>Mais detalhes</strong> e depois em <strong>Instalar mesmo assim</strong>.</p>
+          </li>
+          <li>
+            <h4>Abra o flowplay</h4>
+            <p>Na tela de boas-vindas, toque em <strong>Entrar com Google</strong> para trazer suas playlists e curtidas, ou em <strong>Continuar sem conta</strong>. Dá para entrar depois em Ajustes › Conta.</p>
+          </li>
+        </ol>
+        <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Atualizações:</strong> não precisa voltar aqui. Quando sair uma versão nova, o app mostra <em>Nova atualização disponível</em>; toque, ele baixa e instala por cima, sem perder nada.</span></p>
+      </div>
+
+      <!-- TV -->
+      <div class="tabs__panel guide" role="tabpanel" id="ip-tv" aria-labelledby="it-tv" hidden>
+        <aside class="guide__side">
+          <div class="dl-card">
+            <h3>Android TV e Google TV</h3>
+            <p class="muted">O mesmo APK do celular. Também funciona no Fire TV.</p>
+            <p class="small muted">Link do APK para digitar no Downloader:</p>
+            <div class="copy">
+              <input id="apk-url-tv" class="copy__input" type="text" readonly value="https://github.com/chrisdacostta/ytm-rs-android/releases/latest/download/ytm-rs-android.apk" aria-label="Link do APK para a TV">
+              <button class="copy__btn" type="button" data-copy="apk-url-tv"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar</span></button>
+            </div>
+            <p class="small muted">Letras maiúsculas e minúsculas fazem diferença: digite exatamente assim.</p>
+          </div>
+        </aside>
+        <div class="guide__body">
+          <h3 class="guide__h">Escolha um jeito de levar o app até a TV</h3>
+          <div class="ways">
+            <details class="way" open>
+              <summary><span class="way__tag">Mais fácil</span>Pelo app Downloader</summary>
+              <ol class="steps steps--compact">
+                <li><p>Na TV, abra a <strong>Play Store</strong>, procure <strong>Downloader</strong> e instale.</p></li>
+                <li><p>Permita que ele instale apps: em <strong>Configurações › Apps › Segurança e restrições › Fontes desconhecidas</strong>, ative o <strong>Downloader</strong>. O caminho muda um pouco de uma TV para outra. Em algumas Google TV a opção só aparece depois de ativar o modo de desenvolvedor (em <strong>Configurações › Sistema › Sobre</strong>, aperte OK sete vezes em <strong>Build do SO Android TV</strong>).</p></li>
+                <li><p>Abra o Downloader, escolha o campo de endereço e digite o link do APK (ao lado). Aperte <strong>Go</strong>.</p></li>
+                <li><p>Quando o download terminar, escolha <strong>Instalar</strong> e depois <strong>Abrir</strong>.</p></li>
+              </ol>
+            </details>
+            <details class="way">
+              <summary>Por pendrive</summary>
+              <ol class="steps steps--compact">
+                <li><p>No computador, baixe o APK e copie para um pendrive.</p></li>
+                <li><p>Ligue o pendrive na TV e abra um gerenciador de arquivos (se a TV não tiver um, instale um pela Play Store, como o <strong>File Commander</strong> ou o <strong>X-plore</strong>).</p></li>
+                <li><p>Permita que o gerenciador instale apps em <strong>Fontes desconhecidas</strong>, como no outro jeito.</p></li>
+                <li><p>Abra o arquivo <code>ytm-rs-android.apk</code> no pendrive e escolha <strong>Instalar</strong>.</p></li>
+              </ol>
+            </details>
+            <details class="way">
+              <summary>Do celular para a TV</summary>
+              <ol class="steps steps--compact">
+                <li><p>Instale o app <strong>Send Files to TV</strong> no celular e na TV, pela Play Store. Os dois precisam estar no mesmo Wi-Fi.</p></li>
+                <li><p>Baixe o APK no celular. No app, toque em <strong>Send</strong>, escolha o arquivo e a sua TV.</p></li>
+                <li><p>Na TV, permita que o Send Files to TV instale apps em <strong>Fontes desconhecidas</strong>, abra o arquivo recebido e escolha <strong>Instalar</strong>.</p></li>
+              </ol>
+            </details>
+          </div>
+
+          <h3 class="guide__h">Depois de instalar</h3>
+          <ol class="steps" start="1">
+            <li>
+              <h4>A TV abre em “Pronto para tocar”</h4>
+              <p>Ela fica esperando um celular. Use o controle: OK entra, as setas movem e Voltar volta.</p>
+            </li>
+            <li>
+              <h4>Toque do celular</h4>
+              <p>Com a TV e o celular no mesmo Wi-Fi, abra o flowplay no celular, toque no <strong>botão de TV no topo do Início</strong> e escolha a sua TV (por exemplo, “TV da sala”). Se ela não aparecer, dá para digitar o endereço IP da TV.</p>
+            </li>
+            <li>
+              <h4>Ou explore na própria TV</h4>
+              <p>Aperte <strong>OK</strong> no controle. Se a casa tiver perfis, aparece <strong>Quem está ouvindo?</strong>. Para pôr a sua conta na TV, entre por ali ou, no celular, use <strong>Tocar na TV › Usar minha conta na TV</strong>.</p>
+            </li>
+          </ol>
+          <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Atualizações na TV:</strong> quando houver versão nova, a TV mostra <em>Atualização disponível · aperte ▲ para instalar</em>.</span></p>
+        </div>
+      </div>
+
+      <!-- Windows -->
+      <div class="tabs__panel guide" role="tabpanel" id="ip-windows" aria-labelledby="it-windows" hidden>
+        <aside class="guide__side">
+          <div class="dl-card">
+            <h3>PC com Windows</h3>
+            <p class="muted">Windows de 64 bits (Intel ou AMD).</p>
+            <a class="btn btn--grad btn--block" href="https://github.com/chrisdacostta/ytm-rs-android/releases?q=Windows&amp;expanded=true" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg>Abrir downloads para PC</a>
+            <p class="small muted">Abre a <a href="https://github.com/chrisdacostta/ytm-rs-android/releases" rel="noopener">página de versões</a>. Procure a mais nova com o título <strong>PC (Windows)</strong>.</p>
+          </div>
+        </aside>
+        <ol class="steps">
+          <li>
+            <h4>Encontre a versão para PC</h4>
+            <p>Na página de versões, as do celular e as do PC ficam juntas. Procure a mais recente com o título <strong>PC (Windows)</strong> e abra a lista de arquivos (<strong>Assets</strong>).</p>
+          </li>
+          <li>
+            <h4>Baixe o instalador</h4>
+            <p>Clique em <code>ytm-rs-setup-&lt;versão&gt;.exe</code> (por exemplo, <code>ytm-rs-setup-0.4.1.2.exe</code>). Prefere não instalar? Baixe o <code>ytm-rs-portable-&lt;versão&gt;.zip</code>, descompacte numa pasta e abra o <code>ytm-rs.exe</code>.</p>
+          </li>
+          <li>
+            <h4>Passe pelo aviso do Windows</h4>
+            <p>Se aparecer <strong>O Windows protegeu o computador</strong> (SmartScreen), clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>. O aviso aparece com apps novos que ainda não são conhecidos pela Microsoft.</p>
+          </li>
+          <li>
+            <h4>Instale</h4>
+            <p>Siga o instalador. Ele instala só para o seu usuário, sem precisar de administrador, e cria um atalho no menu Iniciar. O arquivo e o atalho ainda usam o nome técnico <strong>ytm-rs</strong>; ao abrir, é o flowplay.</p>
+          </li>
+          <li>
+            <h4>Abra e aproveite</h4>
+            <p>Para ter seu perfil de Amigos no PC, abra Amigos e escolha <strong>Usar um código</strong>: digite no celular os seis números que aparecerem (Amigos › Perfil › Aparelhos), ou entre com o Google.</p>
+          </li>
+        </ol>
+        <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Atualizações:</strong> o app do PC se atualiza sozinho em segundo plano, no instalado e no portátil.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section faq" id="duvidas" aria-labelledby="duvidas-t">
+  <div class="wrap wrap--narrow">
+    <div class="center-head">
+      <p class="eyebrow eyebrow--plain">Dúvidas</p>
+      <h2 id="duvidas-t" class="h2">Perguntas frequentes</h2>
+    </div>
+    <div class="faq__list">
+      <details class="qa" open>
+        <summary>É grátis mesmo?</summary>
+        <div class="qa__a"><p>Sim. O flowplay não cobra nada: não tem assinatura, período de teste nem compra dentro do app. Ele é de código aberto, sob a licença GPL-3.0, e o código está todo no <a href="https://github.com/chrisdacostta/ytm-rs-android" rel="noopener">GitHub</a>.</p></div>
+      </details>
+      <details class="qa">
+        <summary>Preciso criar uma conta?</summary>
+        <div class="qa__a"><p>Não. Na primeira vez, toque em <strong>Continuar sem conta</strong> e já dá para buscar e ouvir. Se quiser suas playlists, curtidas e histórico, toque em <strong>Entrar com Google</strong>; o login abre na tela oficial do Google.</p><p>Para o Amigos, você cria um perfil só com nome de usuário e nome, sem e-mail nem senha.</p></div>
+      </details>
+      <details class="qa">
+        <summary>Funciona na TV?</summary>
+        <div class="qa__a"><p>Sim, em Android TV, Google TV e Fire TV, com o mesmo APK do celular. Na TV tudo funciona com o controle remoto, cada pessoa pode ter seu perfil em <strong>Quem está ouvindo?</strong> e você pode escolher as músicas pelo celular, com os dois no mesmo Wi-Fi. Veja o <a href="#baixar" data-guide="tv">guia da TV</a>.</p></div>
+      </details>
+      <details class="qa">
+        <summary>Consigo usar o mesmo perfil no celular, na TV e no PC?</summary>
+        <div class="qa__a"><p>Sim. No aparelho novo, abra Amigos e escolha <strong>Usar um código</strong>: aparecem seis números. No aparelho que já tem o perfil, abra <strong>Amigos › Perfil › Aparelhos</strong> e digite o código. Também dá para conectar uma conta Google ao perfil e entrar com ela nos outros aparelhos. O Meu Ranking soma o que você ouviu em todos.</p></div>
+      </details>
+      <details class="qa">
+        <summary>Como atualizo o app?</summary>
+        <div class="qa__a"><p>Ele mesmo avisa. No celular aparece <strong>Nova atualização disponível</strong>: toque, ele baixa e instala por cima, sem perder login nem downloads. Na TV, aperte ▲ quando aparecer o aviso. No PC, a atualização acontece sozinha em segundo plano.</p></div>
+      </details>
+      <details class="qa">
+        <summary>É seguro instalar fora da Play Store?</summary>
+        <div class="qa__a"><p>O aviso do Play Protect (ou do SmartScreen, no PC) aparece com qualquer app que não vem de uma loja oficial. Algumas coisas ajudam a confiar no flowplay:</p><ul class="ticks"><li>O código é aberto e cada versão é gerada automaticamente no GitHub, a partir desse código.</li><li>Toda versão do APK é assinada com a mesma chave, por isso as atualizações instalam por cima e mantêm o login.</li><li>O login do Google abre na página oficial do Google, e a sessão fica guardada criptografada no aparelho.</li><li>O app não envia estatísticas de uso nem relatórios de erro.</li></ul><p>Baixe sempre pelos links desta página, que levam ao GitHub do projeto.</p></div>
+      </details>
+      <details class="qa">
+        <summary>Quem pode ver o que eu ouço?</summary>
+        <div class="qa__a"><p>Você decide. No seu perfil do Amigos, a opção <strong>Mostrar o que eu ouço</strong> controla se suas músicas aparecem no feed de quem segue você, e <strong>Outras pessoas podem me encontrar</strong> controla se você aparece na busca. Você também pode bloquear e denunciar pessoas e esconder comentários no que você publicou.</p></div>
+      </details>
+      <details class="qa">
+        <summary>Em quais aparelhos funciona?</summary>
+        <div class="qa__a"><p>Celulares com Android 8 ou mais novo, TVs com Android TV, Google TV ou Fire TV, e PCs com Windows de 64 bits. Ainda não há versão para iPhone.</p></div>
+      </details>
+      <details class="qa">
+        <summary>O flowplay é do YouTube ou do Google?</summary>
+        <div class="qa__a"><p>Não. O flowplay é um projeto independente de código aberto, baseado no ytm-rs, e não tem nenhuma ligação com o YouTube ou com o Google. Ele usa o seu login do Google para mostrar a sua biblioteca de músicas.</p></div>
       </details>
     </div>
-    <div class="marquee3d" aria-hidden="true">
-      <div class="marquee3d__plane">
-        <div class="marquee3d__col" style="--dur:46s">
-          <img src="img/themes/apple-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/clarity-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/eblp.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimal.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spicy-for-ytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/youtube-tv-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/clarity-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/eblp.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimal.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spicy-for-ytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/youtube-tv-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/clarity-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/eblp.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimal.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spicy-for-ytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/youtube-tv-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/clarity-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/eblp.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimal.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spicy-for-ytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/youtube-tv-theme.webp" alt="" width="480" height="300" decoding="async">
-        </div>
-        <div class="marquee3d__col" style="--dur:60s">
-          <img src="img/themes/colorful-vocals.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/expressive.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimalism-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spinning-record.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music-v3.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/colorful-vocals.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/expressive.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimalism-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spinning-record.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music-v3.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/colorful-vocals.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/expressive.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimalism-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spinning-record.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music-v3.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/colorful-vocals.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/expressive.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/minimalism-music.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spinning-record.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/apple-music-v3.webp" alt="" width="480" height="300" decoding="async">
-        </div>
-        <div class="marquee3d__col" style="--dur:52s">
-          <img src="img/themes/glassy-blur.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/modern-player.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotifont.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/ad-nextgen.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/darky.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/glassy-blur.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/modern-player.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotifont.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/ad-nextgen.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/darky.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/glassy-blur.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/modern-player.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotifont.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/ad-nextgen.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/darky.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/glassy-blur.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/modern-player.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotifont.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/ad-nextgen.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/darky.webp" alt="" width="480" height="300" decoding="async">
-        </div>
-        <div class="marquee3d__col" style="--dur:66s">
-          <img src="img/themes/opacity-based-karaoke.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotlight.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/wolfthee-theme-bytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/dynamic-background.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lucid.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/opacity-based-karaoke.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotlight.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/wolfthee-theme-bytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/dynamic-background.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lucid.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/opacity-based-karaoke.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotlight.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/wolfthee-theme-bytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/dynamic-background.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lucid.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/opacity-based-karaoke.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/spotlight.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/wolfthee-theme-bytm.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/dynamic-background.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lucid.webp" alt="" width="480" height="300" decoding="async">
-        </div>
-        <div class="marquee3d__col" style="--dur:56s">
-          <img src="img/themes/sustain.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/burn.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/thejosueps-equal-tweaks-id.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lyric-glow.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/recover-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/sustain.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/burn.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/thejosueps-equal-tweaks-id.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lyric-glow.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/recover-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/sustain.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/burn.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/thejosueps-equal-tweaks-id.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lyric-glow.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/recover-theme.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/sustain.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/burn.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/thejosueps-equal-tweaks-id.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/lyric-glow.webp" alt="" width="480" height="300" decoding="async">
-          <img src="img/themes/recover-theme.webp" alt="" width="480" height="300" decoding="async">
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="showcase" data-showcase>
-    <div class="showcase__tabs" role="tablist" aria-label="Theme screenshots">
-      <button role="tab" aria-selected="true" data-shot="spinning-record">Spinning Record</button>
-      <button role="tab" aria-selected="false" data-shot="recover">reCover</button>
-      <button role="tab" aria-selected="false" data-shot="apple-music-v3">Apple Music Refine</button>
-      <button role="tab" aria-selected="false" data-shot="burn">Burn</button>
-      <button role="tab" aria-selected="false" data-shot="expressive">Expressive</button>
-      <button role="tab" aria-selected="false" data-shot="spotlight">Spotlight</button>
-      <button role="tab" aria-selected="false" data-shot="colorful-vocals">Colorful Vocals</button>
-      <button role="tab" aria-selected="false" data-shot="apple-music">Apple Music</button>
-      <button role="tab" aria-selected="false" data-shot="material3">Material 3</button>
-    </div>
-    <div class="showcase__frame">
-      <img data-shot-img="spinning-record" class="is-on" src="img/app/spinning-record-1600.webp" srcset="img/app/spinning-record-800.webp 800w, img/app/spinning-record-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Spinning Record theme: Pink Pony Club by Chappell Roan, the cover turning as a vinyl disc beside the lyrics">
-      <img data-shot-img="recover" src="img/app/recover-1600.webp" srcset="img/app/recover-800.webp 800w, img/app/recover-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="reCover theme: Abracadabra by Lady Gaga, the cover filling the left side and fading into the lyrics">
-      <img data-shot-img="apple-music-v3" src="img/app/apple-music-v3-1600.webp" srcset="img/app/apple-music-v3-800.webp 800w, img/app/apple-music-v3-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Apple Music Refine theme: Saturn by SZA with large lyrics over a warped backdrop">
-      <img data-shot-img="burn" src="img/app/burn-1600.webp" srcset="img/app/burn-800.webp 800w, img/app/burn-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Burn theme: Sports car by Tate McRae, white lyrics over a darkened cover with sung words burning out">
-      <img data-shot-img="expressive" src="img/app/expressive-1600.webp" srcset="img/app/expressive-800.webp 800w, img/app/expressive-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Expressive theme: NOKIA by Drake, with lyrics alternating sides">
-      <img data-shot-img="spotlight" src="img/app/spotlight-1600.webp" srcset="img/app/spotlight-800.webp 800w, img/app/spotlight-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Spotlight theme: we can't be friends by Ariana Grande, past lines blurring away while the current line stays sharp">
-      <img data-shot-img="colorful-vocals" src="img/app/colorful-vocals-1600.webp" srcset="img/app/colorful-vocals-800.webp 800w, img/app/colorful-vocals-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Colorful Vocals theme: APT. by ROSÉ and Bruno Mars, each singer's lines tinted their own colour">
-      <img data-shot-img="apple-music" src="img/app/apple-music-1600.webp" srcset="img/app/apple-music-800.webp 800w, img/app/apple-music-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Apple Music theme: Espresso by Sabrina Carpenter, large lyrics over a backdrop drawn from the cover">
-      <img data-shot-img="material3" src="img/app/material3-1600.webp" srcset="img/app/material3-800.webp 800w, img/app/material3-1600.webp 1600w" sizes="(max-width: 1100px) 100vw, 1100px" width="1600" height="900" loading="lazy" alt="Material 3 theme: Good Luck, Babe! by Chappell Roan, the cover on a tinted backdrop beside the lyrics">
-    </div>
   </div>
 </section>
 
-<!-- ============ ENGINE ============ -->
-<section class="section engine" id="engine" aria-labelledby="engine-title">
-  <div class="section__head">
-    <p class="eyebrow">Under the hood</p>
-    <h2 id="engine-title">No Chromium anywhere in the player.</h2>
-    <p class="lede">The interface is <a href="https://github.com/emilk/egui" rel="noopener">egui</a> on OpenGL. Audio is <a href="https://github.com/RustAudio/rodio" rel="noopener">rodio</a> and Symphonia. Browsing goes straight to YouTube Music's own internal API. It all compiles into a single executable of about 20&nbsp;MB.</p>
-  </div>
-
-  <div class="beams" data-beams>
-    <svg class="beams__svg" data-beams-svg aria-hidden="true">
-    </svg>
-    <div class="beams__col">
-      <div class="node" data-node="in"><span class="node__dot"></span><div><b>YouTube Music</b><small>innertube API</small></div></div>
-      <div class="node" data-node="in"><span class="node__dot"></span><div><b>Better Lyrics</b><small>every lyrics source</small></div></div>
-      <div class="node" data-node="in"><span class="node__dot"></span><div><b>Unison + Google</b><small>romaji + translation</small></div></div>
+<!-- CTA FINAL -->
+<section class="final" aria-labelledby="final-t">
+  <div class="wrap final__in">
+    <img src="img/brand/symbol.webp" alt="" width="88" height="88" loading="lazy" decoding="async">
+    <h2 id="final-t" class="h2">Pronto para dar o play?</h2>
+    <p class="lead">Grátis, sem assinatura, no celular, na TV e no PC.</p>
+    <div class="final__ctas">
+      <a class="btn btn--grad btn--lg" href="#baixar" data-download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Baixar grátis</span></a>
+      <a class="btn btn--ghost btn--lg" href="https://github.com/chrisdacostta/ytm-rs-android" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>Ver o código</a>
     </div>
-    <div class="beams__hub" data-node="hub">
-      <img src="icon-192.png" alt="" width="64" height="64">
-      <b>ytm-rs</b>
-      <small>Rust · tokio</small>
-    </div>
-    <div class="beams__col">
-      <div class="node" data-node="out"><span class="node__dot"></span><div><b>egui + OpenGL</b><small>every pixel</small></div></div>
-      <div class="node" data-node="out"><span class="node__dot"></span><div><b>rodio + Symphonia</b><small>AAC decoding</small></div></div>
-      <div class="node" data-node="out"><span class="node__dot"></span><div><b>System media controls</b><small>SMTC · MPRIS · Discord</small></div></div>
-    </div>
-  </div>
-
-  <div class="notes">
-    <article class="note">
-      <span class="note__k">streams</span>
-      <h3>An unusual client</h3>
-      <p>Playback asks YouTube's player endpoint as the visionOS client. It hands back plain stream URLs that allow any byte range, so there's no signature puzzle to solve first. If YouTube returns a 403 halfway through a song, the stream gets a fresh URL and keeps going.</p>
-    </article>
-    <article class="note">
-      <span class="note__k">quickjs</span>
-      <h3>16 minutes down to 5 seconds</h3>
-      <p>Signed-in Premium streams need YouTube's player JavaScript solved. ytm-rs runs yt-dlp's EJS solver in an embedded QuickJS. The older engine took 16 minutes to prepare one player. rquickjs 0.14 takes about 5 seconds, once per player version.</p>
-    </article>
-    <article class="note">
-      <span class="note__k">audio</span>
-      <h3>Plays before it finishes downloading</h3>
-      <p>Opening an MP4 for seeking normally means reading every fragment first. ytm-rs starts on a streaming decoder right away, then swaps in a seekable one built over the same buffer the moment you seek.</p>
-    </article>
-    <article class="note">
-      <span class="note__k">frames</span>
-      <h3>Frames on a budget</h3>
-      <p>egui lays out the whole window on every frame, so frames cost CPU. Browsing runs at 15 fps and now playing at 30, except while a lyric line fills, which gets every frame so the sweep stays smooth. When nothing moves, nothing gets drawn.</p>
-    </article>
-    <article class="note">
-      <span class="note__k">shader</span>
-      <h3>Kawarp, ported</h3>
-      <p>The warped album-art background is a native shader port of Kawarp from Better Lyrics, and it reacts to the music. The backgrounds on this page run a WebGL version of the same idea.</p>
-    </article>
-    <article class="note">
-      <span class="note__k">lyrics</span>
-      <h3>Real blur, real glow</h3>
-      <p>The lyrics renderer is a port of Better Lyrics. The glow is a real blur of the lit letters, never a box behind them, and theme blur is rendered properly instead of stacked fake copies. CJK lines render bold, shifted onto the same baseline as Latin text.</p>
-    </article>
-  </div>
-</section>
-
-<!-- ============ DOWNLOAD ============ -->
-<section class="section download" id="download" aria-labelledby="download-title">
-  <div class="dl">
-    <div class="dl__beam" aria-hidden="true"></div>
-    <img class="dl__icon" src="icon-512.png" alt="" width="96" height="96" loading="lazy">
-    <h2 id="download-title">Get ytm-rs</h2>
-    <p class="dl__ver"><span data-version>v0.3.0</span> · <span data-date>November 2026</span> · Free and open source</p>
-
-    <div class="platforms">
-      <a class="platform" href="https://github.com/grapedjuice/ytm-rs/releases/latest" data-os="windows" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5 10.4 4.5v7H3zM11.4 4.36 21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zM11.4 12.5H21V21l-9.6-1.36z"/></svg>
-        <b>Windows</b>
-        <small><span data-size="windows">Installer</span> · x64 and ARM</small>
-      </a>
-      <a class="platform" href="https://github.com/grapedjuice/ytm-rs/releases/latest" data-os="macos" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.83-.81-3-.79-1.55.02-2.97.9-3.77 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.09 1.75-.96 2.79 1.02.08 2.05-.51 2.68-1.27z"/></svg>
-        <b>macOS</b>
-        <small><span data-size="macos">Disk image</span> · 11 or later</small>
-      </a>
-      <a class="platform" href="https://github.com/grapedjuice/ytm-rs/releases/latest" data-os="linux" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c-1.9 0-3.2 1.7-3.2 4.1 0 1.2.3 2.1-.4 3.3-.8 1.4-2.6 3.6-2.6 6.3 0 .7.1 1.3.4 1.9-.8.4-1.9.8-1.9 1.8 0 1.3 1.9 1.4 3.6 2 1.1.4 1.9.6 2.6.1.3-.2.6-.3 1.5-.3s1.2.1 1.5.3c.7.5 1.5.3 2.6-.1 1.7-.6 3.6-.7 3.6-2 0-1-1.1-1.4-1.9-1.8.3-.6.4-1.2.4-1.9 0-2.7-1.8-4.9-2.6-6.3-.7-1.2-.4-2.1-.4-3.3C15.2 3.7 13.9 2 12 2zm-1.4 4.2c.4 0 .7.5.7 1s-.3 1-.7 1-.7-.5-.7-1 .3-1 .7-1zm2.8 0c.4 0 .7.5.7 1s-.3 1-.7 1-.7-.5-.7-1 .3-1 .7-1zM12 9c.9 0 2 .6 2 1s-1.1 1-2 1-2-.6-2-1 1.1-1 2-1z"/></svg>
-        <b>Linux</b>
-        <small><span data-size="linux">x86_64</span> · one-line install</small>
-      </a>
-    </div>
-    <p class="dl__small">Every platform also has a portable download. ytm-rs updates itself on all of them. <a href="https://github.com/grapedjuice/ytm-rs/releases/latest" rel="noopener">All downloads</a></p>
-
-    <div class="build">
-      <div class="build__head"><span>Linux, one line</span><button type="button" class="copy" data-copy="#linux-cmd">Copy</button></div>
-      <pre><code><span class="c-p">$</span> <span id="linux-cmd">curl -fsSL https://raw.githubusercontent.com/grapedjuice/ytm-rs/main/linux/install.sh | sh</span></code></pre>
-      <p>Installs for your user in <code>~/.local/lib/ytm-rs</code>, with a <code>ytm-rs</code> command and an app menu entry. <a href="https://github.com/grapedjuice/ytm-rs#building-from-source" rel="noopener">Build from source</a></p>
-    </div>
-  </div>
-</section>
-
-<!-- ============ FAQ ============ -->
-<section class="section faq" id="faq" aria-labelledby="faq-title">
-  <div class="section__head">
-    <p class="eyebrow">FAQ</p>
-    <h2 id="faq-title">Questions, answered.</h2>
-  </div>
-  <div class="faq__list">
-    <details open><summary>Is ytm-rs free?</summary><div class="faq__a"><p>Yes. ytm-rs is free and open source under the GPL-3.0 license. The app has no ads, accounts or paid tiers of its own.</p></div></details>
-    <details><summary>Is it an official YouTube Music app?</summary><div class="faq__a"><p>No. ytm-rs is an unofficial client built by an independent developer. It talks to the same services music.youtube.com uses, so changes on YouTube's side can occasionally affect playback, sign-in or lyrics.</p></div></details>
-    <details><summary>Do I need YouTube Premium?</summary><div class="faq__a"><p>No. You can browse, search and play without signing in. Signing in unlocks your home feed, library, likes and history. If your account has Premium, Premium-only songs play natively and everything plays at 256 kbps.</p></div></details>
-    <details><summary>Does it run on macOS or Linux?</summary><div class="faq__a"><p>Yes. Every release has a Windows installer, a macOS disk image for Apple silicon and Intel (macOS 11 or later), and a Linux build with a one-line installer. Each platform also has a portable download. The macOS app isn't notarized yet, so the first time, right-click it and choose Open.</p></div></details>
-    <details><summary>How does signing in work?</summary><div class="faq__a"><p>Open Settings → Sign in with Google. Google's own sign-in page opens in a temporary system webview window (WebView2 on Windows), and the session stays on your computer, in Credential Manager, the Keychain or your keyring. The player itself never runs in a webview.</p></div></details>
-    <details><summary>Where do the lyrics come from?</summary><div class="faq__a"><p>Synced lyrics come from every source the Better Lyrics extension uses: Better Lyrics, Unison, LRCLib and others. If one has nothing for a song, the next takes over. Romanization and translations come from the lyrics when they include them, otherwise from Unison or Google Translate. Machine translations can have rough spots.</p></div></details>
-    <details><summary>How does it update?</summary><div class="faq__a"><p>The installed app checks GitHub for new releases, downloads them in the background and installs when you close it. Choose Restart to update to install right away, or turn updates off in Settings → Updates.</p></div></details>
   </div>
 </section>
 
 </main>
 
-<footer class="footer">
-  <div class="footer__inner">
-    <div class="footer__brand">
-      <img src="icon-192.png" alt="" width="32" height="32" loading="lazy">
-      <div><b>ytm-rs</b><span>YouTube Music, without the browser.</span></div>
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div class="foot__brand">
+      <a class="logo" href="#topo" aria-label="flowplay, voltar ao topo">
+        <img src="img/brand/symbol.webp" alt="" width="30" height="30" loading="lazy">
+        <img class="logo__word" src="img/brand/wordmark.png" alt="flowplay" width="92" height="22" loading="lazy">
+      </a>
+      <p class="foot__tag">Play fluido.</p>
     </div>
-    <nav class="footer__links" aria-label="Project links">
-      <a href="https://github.com/grapedjuice/ytm-rs" rel="noopener">GitHub</a>
-      <a href="https://github.com/grapedjuice/ytm-rs/releases" rel="noopener">Releases</a>
-      <a href="https://github.com/grapedjuice/ytm-rs/issues" rel="noopener">Report a bug</a>
-      <a href="https://discord.gg/wj9ycNgHV6" rel="noopener">Discord</a>
-      <a href="https://ko-fi.com/grapedjuice" rel="noopener">Support on Ko-fi</a>
-      <a href="https://github.com/grapedjuice/ytm-rs/blob/main/LICENSE" rel="noopener">GPL-3.0</a>
+    <nav class="foot__links" aria-label="Links">
+      <a href="#baixar">Instalar</a>
+      <a href="#duvidas">Dúvidas</a>
+      <a href="https://github.com/chrisdacostta/ytm-rs-android/releases" rel="noopener">Todas as versões</a>
+      <a href="https://github.com/chrisdacostta/ytm-rs-android" rel="noopener">Código no GitHub</a>
+      <a href="https://github.com/chrisdacostta/ytm-rs-android/blob/main/PRIVACY.md" rel="noopener">Privacidade</a>
     </nav>
-    <p class="footer__fine">ytm-rs is an independent, unofficial client. It isn't affiliated with or endorsed by YouTube or Google. Themes are adapted from the <a href="https://github.com/better-lyrics/themes" rel="noopener">Better Lyrics theme store</a>, with credit to each creator. Album art in screenshots belongs to its owners.</p>
+    <p class="foot__legal">O flowplay é gratuito e de código aberto (GPL-3.0), baseado no <a href="https://github.com/grapedjuice/ytm-rs" rel="noopener">ytm-rs</a>. Não é afiliado, patrocinado nem aprovado pelo YouTube ou pelo Google. Os nomes de outras marcas pertencem aos seus donos.</p>
   </div>
 </footer>
 
-<script src="vendor/lenis.min.js?v=__V__" defer></script>
-<script src="main.js?v=__V__" defer></script>
+<script src="main.js" defer></script>
 </body>
 </html>
