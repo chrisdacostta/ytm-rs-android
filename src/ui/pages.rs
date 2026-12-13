@@ -2166,6 +2166,8 @@ pub(super) fn settings_sheet(app: &mut App, ctx: &egui::Context, region: Rect) {
             ui.painter().with_clip_rect(viewport).rect_filled(above, 0.0, theme::shade(0.45 * e));
         }
         super::titlebar::drag_area(ui, Rect::from_min_size(region.min, vec2(region.width(), top)), "settings-scrim");
+        // On a TV the remote's highlight stays in Settings, not the player bar under it.
+        super::dpad::hold(ui);
         ui.multiply_opacity(e);
         let frame = super::notes::surface();
         let [r, g, b, _] = frame.fill.to_srgba_unmultiplied();
@@ -2431,6 +2433,7 @@ fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
     let accent = app.accent_color();
     let mut pick = None;
     super::vertical_scroll().id_salt("settings-nav").auto_shrink(false).show(ui, |ui| {
+        let mark = super::dpad::mark(ui);
         ui.spacing_mut().item_spacing.y = 2.0;
         // On the phone, the community and the stats lead the list.
         if chevrons && PHONE {
@@ -2453,6 +2456,7 @@ fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
             }
         }
         ui.add_space(10.0);
+        super::dpad::reveal(ui, mark, None);
     });
     if let Some(t) = pick {
         settings_open(app, t);

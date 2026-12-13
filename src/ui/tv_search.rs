@@ -232,7 +232,9 @@ fn go(app: &mut App, ctx: &egui::Context, q: String) {
     app.suggestions = Default::default();
     app.actions.push(Action::Go(Page::Search(q)));
     ctx.data_mut(|d| d.insert_temp(open_id(), false));
-    dpad::start(ctx, ctx.content_rect().center());
+    // The first result, at the top of the page under the search box, once they're in.
+    let at = app.search_rect.map_or(ctx.content_rect().center(), |r| egui::pos2(r.left() + 40.0, r.bottom() + 120.0));
+    dpad::start_later(ctx, at);
 }
 
 /// A key: lime with dark text when highlighted, as the brand's buttons are.

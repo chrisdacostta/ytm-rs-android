@@ -27,6 +27,9 @@ struct Memo {
     last: Option<Rect>,
     /// Where the pointer was put.
     pointer: Option<Pos2>,
+    /// The highlight comes back at `last` with the next press, not before: what goes
+    /// there is still loading.
+    wait: bool,
 }
 
 fn on_id() -> Id {
@@ -59,8 +62,15 @@ pub(super) fn start(ctx: &Context, at: Pos2) {
             m.surrender_focus(id);
         }
     });
-    let memo = Memo { last: Some(Rect::from_center_size(at, egui::Vec2::splat(1.0))), pointer: None };
+    let memo = Memo { last: Some(Rect::from_center_size(at, egui::Vec2::splat(1.0))), pointer: None, wait: false };
     ctx.data_mut(|d| d.insert_temp(memo_id(), memo));
+}
+
+/// As [`start`], for a page still loading (search results): the highlight goes to what's
+/// nearest `at` when the remote is next pressed.
+pub(super) fn start_later(ctx: &Context, at: Pos2) {
+    start(ctx, at);
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Memo>(memo_id()).wait = true);
 }
 
 /// The controls the highlight can go to, as last drawn: those that click, on the layer
@@ -86,12 +96,32 @@ fn candidates(ctx: &Context) -> Vec<WidgetRect> {
         Some(layer) => Some(layer),
         // A menu: the one in front.
         None if popup => in_front(&|l| l.order == Order::Foreground),
-        None => in_front(&|l| sheets.contains(l)),
+        None => held(ctx).or_else(|| in_front(&|l| sheets.contains(l))),
     };
     if let Some(layer) = trap {
         all.retain(|w| w.layer_id == layer);
     }
     stops(all, screen.width())
+}
+
+fn held_id() -> Id {
+    Id::unique("dpad-held")
+}
+
+/// A sheet that leaves part of the screen uncovered (Settings, over the page but not the
+/// player bar): the highlight stays on its layer while it's drawn, as on a dialog.
+pub(super) fn hold(ui: &Ui) {
+    let ctx = ui.ctx();
+    if on(ctx) {
+        let pass = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(held_id(), (ui.layer_id(), pass)));
+    }
+}
+
+/// The layer [`hold`] kept the highlight on, if it was drawn last frame.
+fn held(ctx: &Context) -> Option<LayerId> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(LayerId, u64)>(held_id())).filter(|(_, at)| at + 1 >= pass).map(|(layer, _)| layer)
 }
 
 /// Where the highlight stops, among controls inside others. A card or a song's row is
@@ -116,9 +146,9 @@ fn stops(all: Vec<WidgetRect>, screen_width: f32) -> Vec<WidgetRect> {
         .collect()
 }
 
-/// The gap from `a` to `b` going `dir`, and how far off to the side `b` is: `None` when
-/// `b` isn't that way.
-fn distance(a: Rect, b: Rect, dir: Dir) -> Option<f32> {
+/// Going `dir` from `a`: the gap to `b`, how far off to the side `b` is, and how far apart
+/// their middles are across the way: `None` when `b` isn't that way.
+fn distance(a: Rect, b: Rect, dir: Dir) -> Option<(f32, f32, f32)> {
     let (ac, bc) = (a.center(), b.center());
     let (ahead, gap, side) = match dir {
         Dir::Down => (bc.y - ac.y, b.top() - a.bottom(), (a.x_range(), b.x_range())),
@@ -138,18 +168,24 @@ fn distance(a: Rect, b: Rect, dir: Dir) -> Option<f32> {
     } else {
         0.0
     };
-    // Straight across counts for more than near: a row's next card before the shelf below.
-    let centers = (sa.center() - sb.center()).abs();
-    Some(gap.max(0.0) + 3.0 * off + 0.05 * centers)
+    Some((gap.max(0.0), off, (sa.center() - sb.center()).abs()))
 }
 
-/// The control to go to from `from`, going `dir`.
+/// The control to go to from `from`, going `dir`: in the nearest row (or column) that way
+/// first, as TV apps go, and the one most in line with `from` in it. Down from the end of
+/// a row of chips is the next row, even far to the left, not the player bar straight under
+/// it; and down the end of a page that scrolls, the next part of it (just out of view), before the
+/// player bar.
 fn next(from: Rect, dir: Dir, among: &[WidgetRect], skip: Option<Id>) -> Option<WidgetRect> {
-    among
-        .iter()
-        .filter(|w| Some(w.id) != skip)
-        .filter_map(|w| distance(from, w.rect, dir).map(|d| (d, *w)))
-        .min_by(|a, b| a.0.total_cmp(&b.0))
+    let ways: Vec<((f32, f32, f32), WidgetRect)> =
+        among.iter().filter(|w| Some(w.id) != skip).filter_map(|w| distance(from, w.rect, dir).map(|d| (d, *w))).collect();
+    let nearest = ways.iter().map(|((gap, _, _), _)| *gap).min_by(f32::total_cmp)?;
+    // A row: what starts within about this control's own size of the nearest.
+    let along = if matches!(dir, Dir::Up | Dir::Down) { from.height() } else { from.width() };
+    let band = nearest + (along * 0.75).clamp(16.0, 120.0);
+    ways.into_iter()
+        .filter(|((gap, _, _), _)| *gap <= band)
+        .min_by(|((ga, oa, ca), _), ((gb, ob, cb), _)| (ga + 3.0 * oa + 0.05 * ca).total_cmp(&(gb + 3.0 * ob + 0.05 * cb)))
         .map(|(_, w)| w)
 }
 
@@ -202,9 +238,10 @@ pub(super) fn input(ctx: &Context, raw: &mut RawInput) {
     let mut current = focused.and_then(|id| among.iter().find(|w| w.id == id).copied());
     // Nothing highlighted (it went, or it's behind a menu now): the nearest to where it
     // was, or to the middle of the screen. A first press only shows where it is.
-    if current.is_none() && (!dirs.is_empty() || enter || memo.last.is_some()) {
+    if current.is_none() && (!dirs.is_empty() || enter || (memo.last.is_some() && !memo.wait)) {
         let from = memo.last.unwrap_or_else(|| Rect::from_center_size(ctx.content_rect().center(), egui::Vec2::splat(1.0)));
-        let first = dirs.first().and_then(|d| next(from, *d, &among, None));
+        // Kept for a page that's loaded since: the press shows what's at the spot.
+        let first = if std::mem::take(&mut memo.wait) { None } else { dirs.first().and_then(|d| next(from, *d, &among, None)) };
         current = first.or_else(|| nearest(from, &among));
         if let Some(w) = current {
             ctx.memory_mut(|m| m.request_focus(w.id));

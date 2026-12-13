@@ -590,37 +590,56 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             *go_to = Some(page);
         }
     };
-    // On a TV: Search first, as TV apps have it; it opens the keyboard on screen.
-    if super::dpad::on(ui.ctx()) {
-        let mut search = None;
-        nav(ui, icon::SEARCH, crate::tr!("tv-search-go"), Page::Home, matches!(p, Page::Search(_)), &mut search);
-        if search.is_some() {
-            super::tv_search::open(app, ui.ctx());
+    // On a TV the rows scroll with the remote's highlight, Settings last among them: the
+    // playlists are on the Library page there, and a list here would push Settings off
+    // the screen.
+    let tv = super::dpad::on(ui.ctx());
+    let items = |ui: &mut Ui, app: &mut App, go_to: &mut Option<Page>| {
+        // On a TV: Search first, as TV apps have it; it opens the keyboard on screen.
+        if tv {
+            let mut search = None;
+            nav(ui, icon::SEARCH, crate::tr!("tv-search-go"), Page::Home, matches!(p, Page::Search(_)), &mut search);
+            if search.is_some() {
+                super::tv_search::open(app, ui.ctx());
+            }
         }
-    }
-    nav(ui, icon::HOUSE, crate::tr!("settings-home"), Page::Home, p == Page::Home, &mut go_to);
-    nav(ui, icon::COMPASS, crate::tr!("nav-explore"), Page::Explore, matches!(p, Page::Explore | Page::Mood(_) | Page::Genre(_)), &mut go_to);
-    nav(ui, icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists), matches!(p, Page::Library(_)), &mut go_to);
-    let jam_label = match app.jam.member_count() {
-        n if app.jam.active() && n > 0 => crate::tr!("jam-listening-count", count = n),
-        _ => crate::tr!("nav-listen-together").to_owned(),
-    };
-    nav(ui, icon::USERS, &jam_label, Page::Jam, p == Page::Jam, &mut go_to);
-    // Friends (beta), with how many songs friends sent that aren't seen yet.
-    let friends_label = match app.social.state().me.as_ref().map_or(0, |m| m.unread) {
-        0 => crate::tr!("social-title").to_owned(),
-        n => format!("{} ({n})", crate::tr!("social-title")),
-    };
-    nav(ui, icon::USER, &friends_label, Page::Social, p == Page::Social, &mut go_to);
-    nav(ui, icon::CROWN, crate::tr!("stats-title"), Page::Stats, p == Page::Stats, &mut go_to);
-    // On the TV: back to "Who's listening?".
-    if app.tv.receiving() {
-        let mut switch = None;
-        nav(ui, icon::USERS, crate::tr!("tv-profile-switch"), Page::Home, false, &mut switch);
-        if switch.is_some() {
-            super::profiles::open(app, ui.ctx());
+        nav(ui, icon::HOUSE, crate::tr!("settings-home"), Page::Home, p == Page::Home, go_to);
+        nav(ui, icon::COMPASS, crate::tr!("nav-explore"), Page::Explore, matches!(p, Page::Explore | Page::Mood(_) | Page::Genre(_)), go_to);
+        nav(ui, icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists), matches!(p, Page::Library(_)), go_to);
+        let jam_label = match app.jam.member_count() {
+            n if app.jam.active() && n > 0 => crate::tr!("jam-listening-count", count = n),
+            _ => crate::tr!("nav-listen-together").to_owned(),
+        };
+        nav(ui, icon::USERS, &jam_label, Page::Jam, p == Page::Jam, go_to);
+        // Friends (beta), with how many songs friends sent that aren't seen yet.
+        let friends_label = match app.social.state().me.as_ref().map_or(0, |m| m.unread) {
+            0 => crate::tr!("social-title").to_owned(),
+            n => format!("{} ({n})", crate::tr!("social-title")),
+        };
+        nav(ui, icon::USER, &friends_label, Page::Social, p == Page::Social, go_to);
+        nav(ui, icon::CROWN, crate::tr!("stats-title"), Page::Stats, p == Page::Stats, go_to);
+        // On the TV: back to "Who's listening?".
+        if app.tv.receiving() {
+            let mut switch = None;
+            nav(ui, icon::USERS, crate::tr!("tv-profile-switch"), Page::Home, false, &mut switch);
+            if switch.is_some() {
+                super::profiles::open(app, ui.ctx());
+            }
         }
+    };
+    if tv {
+        super::vertical_scroll().id_salt("tv-nav").auto_shrink(false).min_scrolled_height(0.0).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+            let mark = super::dpad::mark(ui);
+            items(ui, app, &mut go_to);
+            nav(ui, icon::SETTINGS, crate::tr!("settings-title"), Page::Settings, app.settings_open, &mut go_to);
+            super::dpad::reveal(ui, mark, None);
+        });
+        if let Some(page) = go_to {
+            app.actions.push(Action::Go(page));
+        }
+        return;
     }
+    items(ui, app, &mut go_to);
 
     ui.add_space(14.0);
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
@@ -1067,16 +1086,20 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
             }
             ui.add_space(10.0);
         }
-        if icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false).clicked() {
-            app.nav_back(ui.ctx());
+        // On a TV the remote's Back goes back, and each button here is one more press on the
+        // way to the search box: there are none.
+        if !super::dpad::on(ui.ctx()) {
+            if icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false).clicked() {
+                app.nav_back(ui.ctx());
+            }
+            if icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
+                app.nav_forward();
+            }
+            if refresh_button(ui).clicked() {
+                app.refresh();
+            }
+            ui.add_space(12.0);
         }
-        if icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
-            app.nav_forward();
-        }
-        if refresh_button(ui).clicked() {
-            app.refresh();
-        }
-        ui.add_space(12.0);
 
         // Room for the account button, and the window buttons when they're over this row;
         // in a narrow window the box gives way rather than run under them.
