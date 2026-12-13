@@ -8,8 +8,10 @@
 //! to its account, and the TV goes back to that account whenever that phone connects.
 //!
 //! On a phone, the TV button on Home opens a sheet to pick a TV; once connected the
-//! phone's queue moves to the TV, the player bar shows what the TV plays, and the play
-//! buttons and songs tapped all go to the TV.
+//! sheet goes and the phone is the app as ever, its TV button green: the phone's queue
+//! moves to the TV, the player bar shows what the TV plays, and the play buttons and songs
+//! tapped all go to the TV. The green button opens what's connected, Disconnect, and a
+//! remote for the TV's screen.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -26,7 +28,7 @@ use super::{Action, App, dpad, widgets};
 use crate::backend::Req;
 use crate::model::Target;
 use crate::theme::{self, icon};
-use crate::tv::{self, Cmd, Event, Found, Link, Scan, State, Status};
+use crate::tv::{self, Cmd, Event, Found, Link, RemoteKey, Scan, State, Status};
 
 /// The sheet's height, at most.
 const SHEET: f32 = 640.0;
@@ -62,6 +64,10 @@ pub(super) struct Tv {
     /// A sign-in made on this phone for the TV, once it's done: the cookies, or why not.
     for_tv: Arc<Mutex<Option<Result<String, String>>>>,
     signing_in: Arc<AtomicBool>,
+    /// On the TV: a phone's remote presses, for the next frame's input.
+    keys: Vec<RemoteKey>,
+    /// On a phone: what's typed for the TV's search.
+    remote_text: String,
 }
 
 #[derive(Clone, Debug)]
@@ -376,6 +382,54 @@ fn run(app: &mut App, ctx: &egui::Context, peer: u64, cmd: Cmd) {
         Cmd::Prev => app.prev(),
         Cmd::Seek { at } => app.seek_to(Duration::from_secs_f32(at.max(0.0))),
         Cmd::Volume { volume } => app.audio.set_volume(volume.clamp(0.0, 1.0)),
+        Cmd::Press { key } => {
+            match key {
+                RemoteKey::Home => {
+                    app.np_open = false;
+                    app.queue_open = false;
+                    app.settings_open = false;
+                    if app.tv.browsing {
+                        app.apply(Action::Go(super::Page::Home));
+                    }
+                }
+                key => app.tv.keys.push(key),
+            }
+            ctx.request_repaint();
+        }
+        Cmd::Type { text, go } => {
+            if !app.tv.browsing {
+                enter(app, ctx);
+            }
+            app.np_open = false;
+            app.settings_open = false;
+            super::tv_search::typed(app, ctx, text.chars().take(200).collect(), go);
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// On the TV, before each frame: a phone's remote presses, as the TV remote's own.
+pub(super) fn remote_keys(app: &mut App, raw: &mut egui::RawInput) {
+    for k in app.tv.keys.drain(..) {
+        let key = match k {
+            RemoteKey::Up => Key::ArrowUp,
+            RemoteKey::Down => Key::ArrowDown,
+            RemoteKey::Left => Key::ArrowLeft,
+            RemoteKey::Right => Key::ArrowRight,
+            RemoteKey::Ok => Key::Enter,
+            // Android's Back, as the TV remote's own goes.
+            #[cfg(target_os = "android")]
+            RemoteKey::Back => {
+                crate::android::back_request();
+                continue;
+            }
+            #[cfg(not(target_os = "android"))]
+            RemoteKey::Back => Key::Escape,
+            RemoteKey::Home => continue,
+        };
+        for pressed in [true, false] {
+            raw.events.push(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE });
+        }
     }
 }
 
@@ -422,6 +476,7 @@ pub(super) fn phone_action(app: &mut App, a: Action) -> Option<Action> {
 
 /// Connect to a TV, and hand it what the phone plays, where it is in it.
 fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
+    let name_for_toast = name.clone();
     let hello = Cmd::Hello { name: device_name(), id: app.tv.my_id.clone() };
     let link = Link::connect(name, addr, hello, waker(ctx));
     if app.current().is_some()
@@ -435,6 +490,31 @@ fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
     }
     app.tv.link = Some(link);
     app.tv.scan = None;
+    // The phone is the app again, its TV button green; that button brings back the remote.
+    app.tv.sheet = false;
+    app.toast(crate::tr!("tv-connecting", name = name_for_toast.as_str()));
+}
+
+/// Green: connected to a TV.
+const CONNECTED: Color32 = Color32::from_rgb(0x4A, 0xDE, 0x80);
+
+/// The button that opens the TV sheet, `glyph` `size` points: green while connected.
+pub(super) fn cast_button(app: &mut App, ui: &mut Ui, rect: Rect, size: f32) {
+    let linked = app.tv.linked();
+    let name = if linked { crate::tr!("tv-connected-button") } else { crate::tr!("tv-play-on-tv") };
+    let resp = widgets::named(ui.interact(rect, ui.scope_id().with("tv-cast"), Sense::click()), name).on_hover_text(name).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
+    let radius = rect.width().min(rect.height()) / 2.0;
+    if linked {
+        ui.painter().circle_filled(rect.center(), radius, theme::with_alpha(CONNECTED, 0.18 + 0.08 * h));
+    } else if h > 0.0 {
+        ui.painter().circle_filled(rect.center(), radius, theme::glass(0.10 * h));
+    }
+    widgets::focus_ring(ui, &resp, rect, radius);
+    widgets::icon_at(ui, rect.center(), icon::CAST, size, if linked { CONNECTED } else { theme::text() });
+    if resp.clicked() {
+        app.tv.open_sheet();
+    }
 }
 
 /// Sign in to Google on this phone, for the TV: a sign-in of its own, which the phone
@@ -730,53 +810,70 @@ fn remote(app: &mut App, ui: &mut Ui, accent: Color32) {
     let Some(link) = &app.tv.link else { return };
     let name = link.name.clone();
     let state = link.state();
-    heading(ui, &crate::tr!("tv-playing-on", name = name.as_str()));
-    ui.add_space(14.0);
+    let w = ui.available_width();
+    // Where it's connected, and the way out, first.
+    let (head, _) = ui.allocate_exact_size(vec2(w, 52.0), Sense::hover());
+    let out = Rect::from_min_size(pos2(head.right() - 128.0, head.center().y - 19.0), vec2(128.0, 38.0));
+    let dot = if state.is_some() { CONNECTED } else { theme::text_faint() };
+    ui.painter().circle_filled(pos2(head.left() + 6.0, head.center().y - 9.0), 5.0, dot);
+    let title = if state.is_some() { crate::tr!("tv-connected-to", name = name.as_str()) } else { crate::tr!("tv-connecting", name = name.as_str()) };
+    widgets::text_at(ui, pos2(head.left() + 18.0, head.top() + 6.0), &title, theme::bold(18.0), theme::text(), out.left() - head.left() - 26.0);
+    widgets::text_at(ui, pos2(head.left() + 18.0, head.top() + 30.0), crate::tr!("tv-connected-desc"), theme::regular(12.5), theme::text_dim(), out.left() - head.left() - 26.0);
+    let r = widgets::named(ui.interact(out, ui.scope_id().with("tv-disconnect"), Sense::click()), crate::tr!("tv-disconnect"));
+    ui.painter().rect_filled(out, 19.0, theme::glass(if r.is_pointer_button_down_on() { 0.18 } else { 0.10 }));
+    ui.painter().text(out.center(), Align2::CENTER_CENTER, crate::tr!("tv-disconnect"), theme::semibold(14.0), theme::text());
+    if r.clicked() {
+        disconnect(app);
+        app.tv.sheet = false;
+        return;
+    }
+    ui.add_space(12.0);
     let Some((s, since)) = state else {
         ui.horizontal(|ui| {
             ui.add(egui::Spinner::new().size(16.0).color(accent));
             ui.label(egui::RichText::new(crate::tr!("tv-connecting", name = name.as_str())).font(theme::regular(14.0)).color(theme::text_dim()));
         });
-        ui.add_space(16.0);
-        if wide_button(ui, crate::tr!("tv-disconnect"), None) {
-            disconnect(app);
-        }
         return;
     };
-    let w = ui.available_width();
-    let side = (w * 0.62).min(260.0);
-    let (row, _) = ui.allocate_exact_size(vec2(w, side), Sense::hover());
-    cover(ui, s.cover.as_deref(), Rect::from_center_size(row.center(), vec2(side, side)), 18.0);
-    ui.add_space(14.0);
+    // What it plays, small, with its buttons: the phone's own pages are what's looked at.
+    let (row, _) = ui.allocate_exact_size(vec2(w, 60.0), Sense::hover());
+    let art = Rect::from_min_size(row.min + vec2(0.0, 2.0), vec2(56.0, 56.0));
+    cover(ui, s.cover.as_deref(), art, 10.0);
+    let buttons = row.right() - 132.0;
+    let room = buttons - art.right() - 20.0;
     let title = if s.title.is_empty() { crate::tr!("tv-nothing").to_owned() } else { s.title.clone() };
-    ui.vertical_centered(|ui| {
-        ui.label(egui::RichText::new(title).font(theme::bold(19.0)).color(theme::text()));
-        ui.label(egui::RichText::new(&s.artist).font(theme::regular(14.5)).color(theme::text_dim()));
-    });
-    ui.add_space(12.0);
-    let at = s.position_after(since);
-    let (bar, _) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
-    if s.duration > 0.0
-        && let Some(f) = slider(ui, bar, "tv-seek", at / s.duration, accent)
-    {
-        send(app, Cmd::Seek { at: f * s.duration });
-    }
-    let (times, _) = ui.allocate_exact_size(vec2(w, 16.0), Sense::hover());
-    ui.painter().text(times.left_center(), Align2::LEFT_CENTER, fmt_time(at), theme::regular(11.5), theme::text_dim());
-    ui.painter().text(times.right_center(), Align2::RIGHT_CENTER, fmt_time(s.duration), theme::regular(11.5), theme::text_dim());
-    ui.add_space(8.0);
-    let (controls, _) = ui.allocate_exact_size(vec2(w, 76.0), Sense::hover());
-    let c = controls.center();
-    if round_button(ui, c - vec2(86.0, 0.0), 26.0, icon::SKIP_BACK, "Previous", None) {
+    widgets::text_at(ui, pos2(art.right() + 12.0, row.top() + 10.0), &title, theme::bold(15.5), theme::text(), room);
+    widgets::text_at(ui, pos2(art.right() + 12.0, row.top() + 33.0), &s.artist, theme::regular(13.0), theme::text_dim(), room);
+    let y = row.center().y;
+    if round_button(ui, pos2(buttons + 20.0, y), 18.0, icon::SKIP_BACK, "Previous", None) {
         send(app, Cmd::Prev);
     }
-    if round_button(ui, c, 34.0, if s.playing { icon::PAUSE } else { icon::PLAY }, "Play or pause", Some(accent)) {
+    if round_button(ui, pos2(buttons + 66.0, y), 22.0, if s.playing { icon::PAUSE } else { icon::PLAY }, "Play or pause", Some(accent)) {
         send(app, Cmd::Toggle);
     }
-    if round_button(ui, c + vec2(86.0, 0.0), 26.0, icon::SKIP_FORWARD, "Next", None) {
+    if round_button(ui, pos2(buttons + 112.0, y), 18.0, icon::SKIP_FORWARD, "Next", None) {
         send(app, Cmd::Skip);
     }
-    ui.add_space(10.0);
+    let at = s.position_after(since);
+    if s.duration > 0.0 {
+        let (bar, _) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
+        if let Some(f) = slider(ui, bar, "tv-seek", at / s.duration, accent) {
+            send(app, Cmd::Seek { at: f * s.duration });
+        }
+        let (times, _) = ui.allocate_exact_size(vec2(w, 16.0), Sense::hover());
+        ui.painter().text(times.left_center(), Align2::LEFT_CENTER, fmt_time(at), theme::regular(11.5), theme::text_dim());
+        ui.painter().text(times.right_center(), Align2::RIGHT_CENTER, fmt_time(s.duration), theme::regular(11.5), theme::text_dim());
+    }
+    ui.add_space(12.0);
+    ui.label(egui::RichText::new(crate::tr!("tv-remote")).font(theme::bold(16.0)).color(theme::text()));
+    ui.add_space(8.0);
+    // Typed here, it shows in the TV's search as it's typed: no letter by letter with arrows.
+    type_on_tv(app, ui, accent);
+    ui.add_space(12.0);
+    if let Some(key) = pad(ui, accent) {
+        send(app, Cmd::Press { key });
+    }
+    ui.add_space(14.0);
     let (vol, _) = ui.allocate_exact_size(vec2(w, 32.0), Sense::hover());
     widgets::icon_at(ui, pos2(vol.left() + 10.0, vol.center().y), icon::VOLUME_1, 18.0, theme::text_dim());
     widgets::icon_at(ui, pos2(vol.right() - 10.0, vol.center().y), icon::VOLUME_2, 18.0, theme::text_dim());
@@ -820,12 +917,97 @@ fn remote(app: &mut App, ui: &mut Ui, accent: Color32) {
         if let Some(index) = jump {
             send(app, Cmd::Jump { index });
         }
-        ui.add_space(14.0);
-    }
-    if wide_button(ui, crate::tr!("tv-disconnect"), None) {
-        disconnect(app);
     }
     ui.add_space(10.0);
+}
+
+/// A box to type the TV's search in from the phone, with Search beside it.
+fn type_on_tv(app: &mut App, ui: &mut Ui, accent: Color32) {
+    let mut go = false;
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        let field = egui::Frame::new().fill(theme::glass(0.08)).corner_radius(21.0).inner_margin(egui::Margin::symmetric(14, 10));
+        field.show(ui, |ui| {
+            widgets::icon_at(ui, ui.cursor().left_center() + vec2(8.0, 11.0), icon::SEARCH, 16.0, theme::text_dim());
+            ui.add_space(24.0);
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut app.tv.remote_text)
+                    .hint_text(crate::tr!("tv-type-hint"))
+                    .font(theme::regular(16.0))
+                    .frame(egui::Frame::NONE)
+                    .desired_width((ui.available_width() - 104.0).max(80.0)),
+            );
+            changed = r.changed();
+            go |= r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        });
+        let (rect, r) = ui.allocate_exact_size(vec2(92.0, 42.0), Sense::click());
+        let r = widgets::named(r, crate::tr!("tv-search-go"));
+        ui.painter().rect_filled(rect, 21.0, if r.is_pointer_button_down_on() { theme::with_alpha(accent, 0.8) } else { accent });
+        ui.painter().text(rect.center(), Align2::CENTER_CENTER, crate::tr!("tv-search-go"), theme::semibold(14.5), theme::on_fill(accent));
+        go |= r.clicked();
+    });
+    if go && !app.tv.remote_text.trim().is_empty() {
+        let text = std::mem::take(&mut app.tv.remote_text);
+        send(app, Cmd::Type { text, go: true });
+    } else if changed {
+        send(app, Cmd::Type { text: app.tv.remote_text.clone(), go: false });
+    }
+}
+
+/// The TV remote's arrows round OK, and Back and Home under them: the key pressed.
+fn pad(ui: &mut Ui, accent: Color32) -> Option<RemoteKey> {
+    let w = ui.available_width();
+    let d = w.min(210.0);
+    let (row, _) = ui.allocate_exact_size(vec2(w, d), Sense::hover());
+    let c = row.center();
+    let r = d / 2.0;
+    ui.painter().circle_filled(c, r, theme::glass(0.07));
+    ui.painter().circle_stroke(c, r, egui::Stroke::new(1.0, theme::glass(0.10)));
+    let mut pressed = None;
+    let arrows = [
+        (RemoteKey::Up, icon::CHEVRON_UP, crate::tr!("tv-key-up"), vec2(0.0, -1.0)),
+        (RemoteKey::Down, icon::CHEVRON_DOWN, crate::tr!("tv-key-down"), vec2(0.0, 1.0)),
+        (RemoteKey::Left, icon::CHEVRON_LEFT, crate::tr!("tv-key-left"), vec2(-1.0, 0.0)),
+        (RemoteKey::Right, icon::CHEVRON_RIGHT, crate::tr!("tv-key-right"), vec2(1.0, 0.0)),
+    ];
+    for (key, glyph, name, way) in arrows {
+        let at = c + way * (r * 0.7);
+        let rect = Rect::from_center_size(at, egui::Vec2::splat(r * 0.56));
+        let resp = widgets::named(ui.interact(rect, ui.scope_id().with(("tv-pad", name)), Sense::click()), name);
+        if resp.is_pointer_button_down_on() {
+            ui.painter().circle_filled(at, r * 0.28, theme::glass(0.14));
+        }
+        widgets::icon_at(ui, at, glyph, 26.0, theme::text());
+        if resp.clicked() {
+            pressed = Some(key);
+        }
+    }
+    let ok = r * 0.36;
+    let resp = widgets::named(ui.interact(Rect::from_center_size(c, egui::Vec2::splat(ok * 2.0)), ui.scope_id().with("tv-pad-ok"), Sense::click()), "OK");
+    ui.painter().circle_filled(c, ok * if resp.is_pointer_button_down_on() { 0.93 } else { 1.0 }, accent);
+    ui.painter().text(c, Align2::CENTER_CENTER, "OK", theme::bold(17.0), theme::on_fill(accent));
+    if resp.clicked() {
+        pressed = Some(RemoteKey::Ok);
+    }
+    ui.add_space(12.0);
+    let (keys, _) = ui.allocate_exact_size(vec2(w, 44.0), Sense::hover());
+    let half = (keys.width() - 10.0) / 2.0;
+    let pills = [
+        (RemoteKey::Back, icon::CHEVRON_LEFT, crate::tr!("tv-key-back"), Rect::from_min_size(keys.min, vec2(half, keys.height()))),
+        (RemoteKey::Home, icon::HOUSE, crate::tr!("tv-key-home"), Rect::from_min_size(keys.min + vec2(half + 10.0, 0.0), vec2(half, keys.height()))),
+    ];
+    for (key, glyph, name, rect) in pills {
+        let resp = widgets::named(ui.interact(rect, ui.scope_id().with(("tv-pad", name)), Sense::click()), name);
+        ui.painter().rect_filled(rect, 22.0, theme::glass(if resp.is_pointer_button_down_on() { 0.16 } else { 0.08 }));
+        let text = ui.painter().layout_no_wrap(name.to_owned(), theme::semibold(14.5), theme::text());
+        let x = rect.center().x - (text.size().x + 26.0) / 2.0;
+        widgets::icon_at(ui, pos2(x + 9.0, rect.center().y), glyph, 17.0, theme::text());
+        ui.painter().galley(pos2(x + 26.0, rect.center().y - text.size().y / 2.0), text, theme::text());
+        if resp.clicked() {
+            pressed = Some(key);
+        }
+    }
+    pressed
 }
 
 // ------------------------------------------------------------------------ TV

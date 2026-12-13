@@ -2288,7 +2288,7 @@ impl eframe::App for App {
         }
         #[cfg(target_os = "android")]
         update_sheet::sheet(self, &ctx);
-        #[cfg(target_os = "android")]
+        // To play on a TV: from a phone, and from a computer too.
         tv::sheet(self, &ctx);
         social::send_sheet(self, &ctx);
         moments::sheet(self, &ctx);
@@ -2428,7 +2428,8 @@ impl eframe::App for App {
                         floating_slot = Some(ui.max_rect());
                         return;
                     }
-                    if phone {
+                    // Playing on a TV, a computer's bar is the TV's too.
+                    if phone || self.tv.linked() {
                         if !tv::phone_bar(self, ui) {
                             mobile::player(self, ui);
                         }
@@ -2647,6 +2648,7 @@ impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.zoom = ctx.zoom_factor();
         dev::dev_script(ctx, raw);
+        tv::remote_keys(self, raw);
         dpad::input(ctx, raw);
         #[cfg(target_os = "android")]
         {
