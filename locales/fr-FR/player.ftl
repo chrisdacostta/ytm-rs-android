@@ -61,3 +61,4 @@ player-sleep-timer = Minuteur de veille
 player-sleep-off = Désactivé
 player-sleep-minutes = { $minutes } min
 player-sleep-song-end = Fin du titre
+np-tab-song = Titre
