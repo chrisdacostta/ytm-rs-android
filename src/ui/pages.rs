@@ -53,6 +53,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Home => home(app, ui, now),
             Page::Explore => explore(app, ui, now),
             Page::Mood(p) => mood(app, ui, p, now),
+            Page::Genre(q) => genre(app, ui, q, now),
             Page::Search(q) => search(app, ui, q, now),
             Page::Album(id) | Page::Playlist(id) => collection(app, ui, id, now),
             Page::Artist(id) => artist(app, ui, id, now),
@@ -638,14 +639,22 @@ fn explore(app: &mut App, ui: &mut Ui, now: f64) {
     }
     let rows = Rows::new(app, now);
     let Some(e) = &app.explore else { return };
+    // Genres and moods first, as tiles to browse by: what Explore is mostly for.
+    // Genres lead: they're what's looked for most.
+    // YouTube Music doesn't always send its own (it answers "not found" in some places):
+    // then ours, each a search.
+    let ours = if e.moods.is_empty() { builtin_moods() } else { Vec::new() };
+    let all = if e.moods.is_empty() { &ours } else { &e.moods };
+    let genres = all.iter().filter(|g| g.title == "Genres");
+    let moods = all.iter().filter(|g| g.title != "Genres");
+    for g in genres.chain(moods) {
+        mood_grid(ui, g, &mut app.actions);
+    }
     card_row(ui, "ex-new", if app.logged_in { crate::tr!("nav-new-releases-for-you") } else { crate::tr!("nav-new-releases") }, &e.new_albums, &mut app.actions);
     if !e.top.is_empty() {
         song_grid(ui, &rows, &app.liked, &mut app.actions, "ex-top", crate::tr!("nav-top-songs"), None, &e.top, 4, false);
     }
     card_row(ui, "ex-charts", crate::tr!("nav-charts"), &e.charts, &mut app.actions);
-    for g in &e.moods {
-        mood_grid(ui, g, &mut app.actions);
-    }
 }
 
 /// Translate standard browse labels while keeping YouTube's titles and filter params intact.
@@ -696,10 +705,39 @@ pub(super) fn browse_label(title: &str) -> &str {
         "Rock" => tr!("genre-rock"),
         "Schlager" => tr!("genre-schlager"),
         "Soundtracks & musicals" => tr!("genre-soundtracks"),
+        "Sertanejo" => tr!("genre-sertanejo"),
+        "Brazilian funk" => tr!("genre-funk"),
+        "MPB" => tr!("genre-mpb"),
+        "Pagode" => tr!("genre-pagode"),
+        "Samba" => tr!("genre-samba"),
+        "Forró" => tr!("genre-forro"),
+        "Gospel" => tr!("genre-gospel"),
         "Throwback" => tr!("home-throwback"),
         "Song mixes" => tr!("home-song-mixes"),
         _ => title,
     }
+}
+
+/// Genres and moods for when YouTube Music sends none, under its own (English) names,
+/// which `browse_label` translates. Brazil's genres first where the app is in Portuguese.
+fn builtin_moods() -> Vec<crate::ytm::MoodGroup> {
+    use crate::ytm::{Mood, MoodGroup};
+    const BRAZIL: &[&str] = &["Sertanejo", "Brazilian funk", "MPB", "Pagode", "Samba", "Forró", "Gospel"];
+    const GENRES: &[&str] = &["Pop", "Rock", "Hip-hop", "Dance & electronic", "R&B & soul", "Indie & alternative",
+        "Latin", "Reggae & caribbean", "Jazz", "Blues", "Metal", "Country & Americana", "Folk & acoustic",
+        "Classical", "K-Pop", "J-Pop", "Soundtracks & musicals"];
+    const MOODS: &[&str] = &["Chill", "Energize", "Feel good", "Workout", "Party", "Focus", "Relax", "Romance",
+        "Sad", "Sleep", "Commute", "Gaming"];
+    // Colours like YouTube Music's stripes, in turn.
+    const COLOURS: &[u32] = &[0xFFE91E63, 0xFF7C4DFF, 0xFF00BFA5, 0xFFFF9100, 0xFF2979FF, 0xFFD50000, 0xFF00C853,
+        0xFFFFC400, 0xFF6D4C41, 0xFF8E24AA, 0xFF0091EA, 0xFFC51162];
+    let portuguese = crate::i18n::current().starts_with("pt");
+    let genres = if portuguese { BRAZIL.iter().chain(GENRES).copied().collect::<Vec<_>>() } else { GENRES.to_vec() };
+    let group = |title: &str, names: &[&str]| MoodGroup {
+        title: title.to_owned(),
+        moods: names.iter().enumerate().map(|(i, n)| Mood { title: (*n).to_owned(), params: String::new(), color: COLOURS[i % COLOURS.len()] }).collect(),
+    };
+    vec![group("Genres", &genres), group("Moods & moments", MOODS)]
 }
 
 /// A group of Moods & genres: its categories in as many columns as fit, each opening its page.
@@ -708,38 +746,68 @@ fn mood_grid(ui: &mut Ui, g: &crate::ytm::MoodGroup, acts: &mut Vec<Action>) {
     arrive::item(ui, arr, 0, 10.0, |ui| shelf_header(ui, browse_label(&g.title), None, None, None));
     let gap = 14.0;
     let w = ui.available_width();
-    let cols = ((w + gap) / (190.0 + gap)).floor().max(1.0);
+    // Two to a row on a phone, more as the window widens.
+    let cols = ((w + gap) / (170.0 + gap)).floor().max(2.0);
     // A little under the exact share, so rounding never pushes the last one to a new line.
     let bw = ((w - gap * (cols - 1.0)) / cols - 0.5).max(60.0);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(gap, gap);
         for (i, m) in g.moods.iter().enumerate() {
             if arrive::item(ui, arr, 1 + i / 2, 10.0, |ui| mood_button(ui, m, bw)).clicked() {
-                acts.push(Action::Go(Page::Mood(m.params.clone())));
+                // One of ours (no page of its own): a search for it.
+                acts.push(Action::Go(if m.params.is_empty() {
+                    Page::Genre(browse_label(&m.title).to_owned())
+                } else {
+                    Page::Mood(m.params.clone())
+                }));
             }
         }
     });
 }
 
-/// A category's button: its name, and the stripe of its own colour down the left edge.
+/// A category's tile: filled with its own colour, its name in the corner.
 fn mood_button(ui: &mut Ui, m: &crate::ytm::Mood, w: f32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 48.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 72.0), Sense::click());
     let title = browse_label(&m.title);
     let resp = named(resp, title).on_hover_cursor(egui::CursorIcon::PointingHand);
     if !ui.is_rect_visible(rect) {
         return resp;
     }
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
-    let radius = (crate::preset::active().chrome.radius * 0.4).clamp(4.0, 12.0) as u8;
+    let radius = (crate::preset::active().chrome.radius * 0.5).clamp(6.0, 14.0) as u8;
     let p = ui.painter();
-    p.rect_filled(rect, radius, theme::glass(0.08 + 0.06 * h));
     let [_, r, g, b] = m.color.to_be_bytes();
-    let stripe = Rect::from_min_size(rect.min, vec2(6.0, rect.height()));
-    p.rect_filled(stripe, egui::CornerRadius { nw: radius, sw: radius, ne: 0, se: 0 }, Color32::from_rgb(r, g, b));
-    let font = theme::semibold(14.5);
-    let y = rect.center().y - ui.fonts_mut(|f| f.row_height(&font)) / 2.0;
-    widgets::text_at(ui, pos2(rect.left() + 20.0, y), title, font, theme::text(), w - 28.0);
+    // Its colour, darkened enough for white text on the light ones, and lit on hover.
+    let base = Color32::from_rgb(r, g, b);
+    let fill = theme::lerp_color(base, Color32::BLACK, 0.35 - 0.15 * h);
+    p.rect_filled(rect, radius, fill);
+    // A brighter band down the right side, for depth.
+    let band = Rect::from_min_max(pos2(rect.right() - rect.height() * 0.9, rect.top()), rect.max);
+    p.rect_filled(band, egui::CornerRadius { nw: 0, sw: 0, ne: radius, se: radius }, theme::with_alpha(base, 0.55));
+    let font = theme::bold(15.5);
+    widgets::text_at(ui, pos2(rect.left() + 14.0, rect.top() + 12.0), title, font, Color32::WHITE, w - 24.0);
     resp
+}
+
+/// One of our own genres or moods: the playlists a search for it finds, then its songs
+/// and albums.
+fn genre(app: &mut App, ui: &mut Ui, q: &str, now: f64) {
+    page_title(ui, q);
+    let Some(r) = app.search.as_ref().filter(|s| s.query == q) else {
+        placeholder(app, ui, now, 3, CARD);
+        return;
+    };
+    let rows = Rows::new(app, now);
+    let tracks: Vec<Track> = r.tracks.iter().filter(|t| rows.shows(t)).cloned().collect();
+    let acts = &mut app.actions;
+    let id = |part: &str| format!("genre-{part}-{q}");
+    card_row(ui, &id("playlists"), tr!("nav-playlists"), &r.playlists, acts);
+    card_row(ui, &id("community"), tr!("nav-community-playlists"), &r.community, acts);
+    if !tracks.is_empty() {
+        song_grid(ui, &rows, &app.liked, acts, &id("songs"), tr!("nav-songs"), None, &tracks, 4, false);
+    }
+    // Not its artists: those found are named for it ("Rock": Kid Rock), not of it.
+    card_row(ui, &id("albums"), tr!("nav-albums"), &r.albums, acts);
 }
 
 /// A Moods & genres category: its shelves of playlists.
