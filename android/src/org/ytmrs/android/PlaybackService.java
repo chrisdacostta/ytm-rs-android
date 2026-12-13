@@ -265,7 +265,7 @@ public final class PlaybackService extends MediaBrowserService {
                 intent.getLongExtra("position", 0), playing ? 1.0f : 0.0f).build());
 
         Notification notification = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.app_icon).setContentTitle(title).setContentText(artist)
+            .setSmallIcon(R.drawable.notify_icon).setContentTitle(title).setContentText(artist)
             .setContentIntent(session.getController().getSessionActivity()).setLargeIcon(bitmap)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(playing)
             .addAction(action(android.R.drawable.ic_media_previous, "Previous", 4))

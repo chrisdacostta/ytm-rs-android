@@ -313,7 +313,7 @@ public final class PlayerActivity extends NativeActivity {
 
     public void startupError(String error) {
         runOnUiThread(() -> new AlertDialog.Builder(this)
-            .setTitle("ytm-rs could not start").setMessage(error)
+            .setTitle("flowplay could not start").setMessage(error)
             .setPositiveButton(android.R.string.ok, (dialog, button) -> finish()).show());
     }
 
