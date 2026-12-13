@@ -1,0 +1,22 @@
+# The flowplay tour: shown once after the app became flowplay, and from Settings › About.
+intro-hero-title = We have a new look
+intro-hero-body = The app is now flowplay. A new name, a new look, and a social side for listening together.
+intro-look-title = A lighter look
+intro-look-body = New colors, rounder buttons and a calmer layout, on your phone, your TV and your computer.
+intro-feed-title = Your friends, in the feed
+intro-feed-body = See what your friends share and play, and react in one tap.
+intro-moments-title = Moments
+intro-moments-body = Say where you're listening (the gym, the car, a party) and get a mix of what your friends play there.
+intro-react-title = React at the right moment
+intro-react-body = Mark a moment in a song: people who follow you see it when the song gets there.
+intro-chat-title = Talk and send songs
+intro-chat-body = Chat with friends and send a song with a few words. You see when they've read it.
+intro-ranking-title = My Ranking
+intro-ranking-body = How long you listened, and your top songs and artists, from all your devices.
+intro-back = Back
+intro-next = Next
+intro-skip = Skip
+intro-start = Let's go
+settings-intro = flowplay tour
+settings-intro-desc = See what's new in flowplay again.
+settings-intro-show = Show
