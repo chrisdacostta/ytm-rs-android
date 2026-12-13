@@ -11,7 +11,7 @@
 //! - the lists it's in scroll to keep it in view ([`reveal`]);
 //! - the pointer rests on it, so each control shows the look it has under a mouse.
 
-use egui::{Align, Context, Event, Id, Key, LayerId, Order, Pos2, RawInput, Rect, Stroke, Ui, WidgetRect};
+use egui::{Align, Context, Event, Id, Key, LayerId, Order, Pos2, RawInput, Rect, Ui, WidgetRect};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Dir {
@@ -104,6 +104,8 @@ fn stops(all: Vec<WidgetRect>, screen_width: f32) -> Vec<WidgetRect> {
     };
     let bar = |w: &WidgetRect| w.rect.width() >= screen_width * 0.9;
     all.iter()
+        // A splitter or a scroll bar: dragged with a mouse, nothing to pick with a remote.
+        .filter(|w| w.rect.width().min(w.rect.height()) >= 12.0)
         .filter(|w| {
             let holds = all.iter().any(|c| inside(w, c));
             // In a card or row: that's the stop, not this.
@@ -272,31 +274,61 @@ pub(super) fn reveal(ui: &Ui, mark: usize, align: Option<Align>) {
     }
 }
 
-/// After the frame's widgets: what's highlighted stands out over everything, as TV apps
-/// show it: a white frame with a dark halo round it, and a light wash over small
-/// controls (an icon button lights up instead of getting a ring round it).
+fn own_id() -> Id {
+    Id::unique("dpad-own")
+}
+
+/// A control that shows its own highlight (a card grows, as on streaming apps), so
+/// [`ring`] leaves it alone. Called by it each frame it has the highlight.
+pub(super) fn draws_own(ctx: &Context, id: Id) {
+    ctx.data_mut(|d| d.insert_temp(own_id(), id));
+}
+
+/// Whether `id` has the remote's highlight (on a TV, run by the remote).
+pub(super) fn highlighted(ctx: &Context, id: Id) -> bool {
+    on(ctx) && ctx.memory(|m| m.has_focus(id))
+}
+
+/// After the frame's widgets: what's highlighted stands out the way TV apps show it, with
+/// no outline: a row, button or menu item gets a lit fill like the sidebar's current page,
+/// an icon button a lit disc, and a card grows and lifts by itself ([`draws_own`]).
 pub(super) fn ring(ctx: &Context) {
     if !on(ctx) {
         return;
     }
+    let own = ctx.data_mut(|d| {
+        let own = d.get_temp::<Id>(own_id());
+        d.remove::<Id>(own_id());
+        own
+    });
     let Some(id) = ctx.memory(|m| m.focused()) else { return };
+    if own == Some(id) {
+        return;
+    }
     let Some(w) = ctx.viewport(|v| v.this_pass.widgets.get(id).copied()) else { return };
     let r = w.interact_rect;
     if !r.is_positive() {
         return;
     }
+    // Eased in as it moves from control to control.
+    let t = ctx.animate_bool_with_time(Id::unique(("dpad-lit", id)), true, 0.12);
     let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("dpad-ring")));
-    let small = r.width().max(r.height()) <= 64.0;
-    let frame = r.expand(if small { 4.0 } else { 5.0 });
-    // Rounded like a card, or a pill for a short control; never a circle.
-    let radius = if frame.height() <= 56.0 { (frame.height() * 0.5).min(14.0) } else { 12.0 };
-    // A dark halo outside the white, so it reads on light covers too (a shadow drawn here,
-    // over the page, would darken what it frames).
-    for (spread, alpha) in [(9.0, 30), (6.0, 60), (3.0, 110)] {
-        painter.rect_stroke(frame.expand(spread - 3.0), radius + spread - 3.0, Stroke::new(3.0, egui::Color32::from_black_alpha(alpha)), egui::StrokeKind::Outside);
+    let ink = crate::theme::text();
+    // An icon button, about as wide as tall: a lit disc round it.
+    let icon = r.width().max(r.height()) <= 64.0 && r.width() <= r.height() * 1.4;
+    if icon {
+        // A glow that fades out from it, so even a filled round button gets no edge.
+        let base = r.width().max(r.height()) * 0.5;
+        for (grow, alpha) in [(10.0, 0.05), (7.0, 0.07), (4.0, 0.10), (1.0, 0.10)] {
+            painter.circle_filled(r.center(), base + grow, crate::theme::with_alpha(ink, alpha * t));
+        }
+        return;
     }
-    let wash = if small { 46 } else { 14 };
-    painter.rect(frame, radius, egui::Color32::from_white_alpha(wash), Stroke::new(3.0, egui::Color32::WHITE), egui::StrokeKind::Inside);
+    // A pill for a short control, a rounded card for a tall one.
+    // Lit inside its own edges: no rim round it.
+    let frame = r;
+    let radius = if frame.height() <= 56.0 { frame.height() * 0.5 } else { 12.0 };
+    painter.rect_filled(frame, radius, crate::theme::with_alpha(ink, 0.13 * t));
 }
 
 #[cfg(test)]
