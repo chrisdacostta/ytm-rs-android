@@ -295,6 +295,9 @@ pub(super) fn system_back(app: &mut App, ctx: &egui::Context) {
         egui::Popup::close_all(ctx);
     } else if super::tv_search::close(app, ctx) {
         // The TV's keyboard first.
+    } else if std::mem::take(&mut app.tv.adding) {
+        // The TV's "Add a profile": back to the profiles.
+        super::dpad::start(ctx, ctx.content_rect().center());
     } else if app.tv.close_sheet() {
         // The TV sheet goes first.
     } else if app.notes_dialog.take().is_some() || app.dialog.take().is_some() {
