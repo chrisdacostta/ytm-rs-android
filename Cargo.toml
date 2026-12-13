@@ -178,8 +178,11 @@ epaint = { path = "vendor/epaint" }
 souvlaki = { path = "vendor/souvlaki" }
 winit = { path = "vendor/winit" }
 
+# Fully optimized, as phones and TV sticks have small processors (opt-level 1 left
+# drawing, text layout and the lyrics' effects several times slower). Thin LTO keeps
+# the three targets' build within a few minutes more than before.
 [profile.android]
 inherits = "release"
-lto = false
+lto = "thin"
 codegen-units = 16
-opt-level = 1
+opt-level = 3
