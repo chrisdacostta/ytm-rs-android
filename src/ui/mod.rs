@@ -46,6 +46,7 @@ mod shell;
 mod shuffle;
 mod stats;
 mod social;
+mod social_talk;
 mod headphones;
 #[cfg(target_os = "android")]
 mod home_panel;

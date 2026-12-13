@@ -118,7 +118,6 @@ social-feed-empty = Nada aqui ainda. Siga amigos e o que eles ouvem aparece aqui
 social-find-people = Encontrar amigos
 social-shared-verb = compartilhou
 social-listened-verb = está ouvindo
-social-heart = Curtir
 social-inbox-empty = Quando um amigo enviar uma música ou playlist, ela aparece aqui.
 social-sent-you = enviou-lhe
 social-photo = Trocar fotografia
@@ -260,3 +259,42 @@ social-private = Esta pessoa não mostra o que ouve.
 social-their-week = A semana
 social-week-line = { $time } · { $plays } reproduções
 social-their-posts = Recentes
+
+## Friends: reactions, comments, blocking and reporting
+social-react = Reagir
+social-react-heart = Adorei
+social-react-fire = Em brasa
+social-react-repeat = Em repetição
+social-react-chills = Arrepiei-me
+social-react-dance = Dá vontade de dançar
+social-comment = Comentar
+social-comments = Comentários
+social-comments-count = { $count ->
+    [one] 1 comentário
+   *[other] { $count } comentários
+}
+social-no-comments = Ainda sem comentários. Diga o que achou.
+social-comment-hint = Escreva um comentário…
+social-send-comment = Enviar comentário
+social-comment-hidden = Escondido para os outros
+social-reply = Responder
+social-replying-to = A responder a { $name }
+social-hide = Esconder
+social-unhide = Mostrar
+social-delete-comment = Apagar
+social-report = Denunciar
+social-report-person = Denunciar { $name }
+social-report-comment = Denunciar o comentário de { $name }
+social-report-why = Porquê? Vai para quem cuida dos Amigos. A pessoa não fica a saber que foi você.
+social-report-spam = Spam
+social-report-abuse = Assédio ou bullying
+social-report-hate = Discurso de ódio
+social-report-other = Outro motivo
+social-report-done = Obrigado. A denúncia foi enviada.
+social-block = Bloquear
+social-block-sure = Toque outra vez para bloquear
+social-unblock = Desbloquear
+social-blocked = Bloqueados
+social-blocked-done = Bloqueado. Deixam de se ver nos Amigos.
+social-unblocked-done = Desbloqueado
+social-you-blocked = Bloqueou { $name }. Nenhum dos dois vê as publicações do outro, e nenhum pode seguir o outro.
