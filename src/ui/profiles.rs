@@ -387,7 +387,7 @@ fn add(app: &mut App, ui: &mut Ui) {
 
 /// `link` as a QR code: its width in modules, and which are dark, row by row. Made once.
 fn qr(ctx: &egui::Context, link: &str) -> Option<(usize, std::sync::Arc<Vec<bool>>)> {
-    let id = egui::Id::new(("tv-qr", link));
+    let id = egui::Id::unique("tv-qr").with(link);
     if let Some(done) = ctx.data(|d| d.get_temp::<(usize, std::sync::Arc<Vec<bool>>)>(id)) {
         return Some(done);
     }

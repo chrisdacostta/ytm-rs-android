@@ -482,12 +482,13 @@ pub(super) fn phone_action(app: &mut App, a: Action) -> Option<Action> {
     None
 }
 
-/// Connect to a TV, and hand it what the phone plays, where it is in it.
-fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr) {
+/// Connect to a TV, and hand it what the phone plays, where it is in it, when `hand_over`.
+fn connect(app: &mut App, ctx: &egui::Context, name: String, addr: SocketAddr, hand_over: bool) {
     let name_for_toast = name.clone();
     let hello = Cmd::Hello { name: device_name(), id: app.tv.my_id.clone() };
     let link = Link::connect(name, addr, hello, waker(ctx));
-    if app.current().is_some()
+    if hand_over
+        && app.current().is_some()
         && let Some((tracks, index)) = app.queue.saved()
     {
         let at = app.resume_at.unwrap_or_else(|| app.audio.status.position());
@@ -513,7 +514,9 @@ pub(super) fn open_link(app: &mut App, ctx: &egui::Context, link: &str) {
     }
     let addr = SocketAddr::new(ip, tv::CONTROL_PORT);
     if !app.tv.link.as_ref().is_some_and(|l| l.open() && l.addr() == addr) {
-        connect(app, ctx, name.to_owned(), addr);
+        // Only to sign the TV in: what the phone plays stays on the phone, and the TV on
+        // "Add a profile".
+        connect(app, ctx, name.to_owned(), addr, false);
     }
     app.tv.sheet = true;
     sign_in_for_tv(app, ctx);
@@ -776,7 +779,7 @@ fn picker(app: &mut App, ui: &mut Ui, accent: Color32) {
             ui.add_space(8.0);
         }
         if let Some(f) = pick {
-            connect(app, ui.ctx(), f.name, f.addr);
+            connect(app, ui.ctx(), f.name, f.addr, true);
             return;
         }
         if scanning {
@@ -813,7 +816,7 @@ fn picker(app: &mut App, ui: &mut Ui, accent: Color32) {
             match tv::parse_addr(&app.tv.typed) {
                 Some(addr) => {
                     let name = addr.ip().to_string();
-                    connect(app, ui.ctx(), name, addr);
+                    connect(app, ui.ctx(), name, addr, true);
                     return;
                 }
                 None => app.toast(crate::tr!("tv-bad-ip")),
